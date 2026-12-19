@@ -1,0 +1,252 @@
+@import "tailwindcss";
+
+:root {
+  --paper-bg: #efe7d6;
+  --paper-edge: #dfd3ba;
+  --paper-card: #f5efe1;
+  --ink: #1b1611;
+  --ink-muted: #4b4033;
+  --ink-faint: #756754;
+  --rule: #2b231a;
+  --rule-soft: rgba(43, 35, 26, 0.28);
+  --accent-rust: #8f2d1f;
+  --accent-gold: #9a6b24;
+  --desk-dark: #140f0b;
+}
+
+/* Dark walnut wood desk backdrop inspired by classic editorial drafting tables */
+.wood-desk {
+  background-color: #16100c;
+  background-image:
+    radial-gradient(ellipse at 50% 0%, rgba(72, 50, 32, 0.35) 0%, rgba(16, 11, 8, 0.92) 78%),
+    repeating-linear-gradient(
+      90deg,
+      rgba(255, 235, 205, 0.018) 0px,
+      rgba(255, 235, 205, 0.018) 2px,
+      transparent 2px,
+      transparent 11px
+    ),
+    repeating-linear-gradient(
+      90deg,
+      rgba(0, 0, 0, 0.22) 0px,
+      rgba(0, 0, 0, 0.22) 4px,
+      transparent 4px,
+      transparent 23px
+    );
+  min-height: 100vh;
+}
+
+/* Weathered stacked broadsheet paper surface */
+.broadsheet-paper {
+  position: relative;
+  background-color: var(--paper-bg);
+  background-image:
+    radial-gradient(circle at 14% 10%, rgba(255, 250, 240, 0.55) 0%, transparent 42%),
+    radial-gradient(circle at 86% 88%, rgba(176, 152, 114, 0.24) 0%, transparent 48%),
+    linear-gradient(180deg, #f2ebdc 0%, #ede3ce 48%, #e8dcc4 100%);
+  box-shadow:
+    0 24px 70px rgba(0, 0, 0, 0.72),
+    -7px 7px 0 -2px #d8ccb3,
+    -13px 13px 0 -4px #bfb195,
+    7px -5px 0 -2px #d3c6ab,
+    inset 0 0 65px rgba(122, 95, 58, 0.16);
+  border: 1px solid #8b7b63;
+}
+
+.broadsheet-paper::before {
+  content: "";
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  opacity: 0.045;
+  background-image: radial-gradient(#241a10 0.75px, transparent 0.75px);
+  background-size: 6px 6px;
+}
+
+.font-masthead {
+  font-family: var(--font-playfair), Georgia, serif;
+}
+
+.font-condensed {
+  font-family: var(--font-oswald), Impact, sans-serif;
+}
+
+.font-body {
+  font-family: var(--font-newsreader), Georgia, serif;
+}
+
+.font-stamp {
+  font-family: var(--font-typewriter), "Courier New", monospace;
+}
+
+.font-ticker {
+  font-family: var(--font-mono), monospace;
+}
+
+/* Ornamental double ink border box */
+.ink-box {
+  border: 2px solid var(--rule);
+  position: relative;
+}
+
+.ink-box-double {
+  border: 2px solid var(--rule);
+  box-shadow: inset 0 0 0 3px var(--paper-bg), inset 0 0 0 4px var(--rule);
+}
+
+/* Vertical rotated section label along frame edge */
+.vertical-label {
+  writing-mode: vertical-rl;
+  text-orientation: mixed;
+  transform: rotate(180deg);
+  letter-spacing: 0.14em;
+}
+
+.vertical-label-right {
+  writing-mode: vertical-rl;
+  text-orientation: mixed;
+  letter-spacing: 0.14em;
+}
+
+/* Vintage halftone / sepia photo treatment that blooms into rich color on hover */
+.vintage-photo {
+  filter: sepia(0.28) contrast(1.08) brightness(0.96) saturate(0.82);
+  transition: filter 0.35s ease, transform 0.35s ease;
+}
+
+.group:hover .vintage-photo,
+.vintage-photo:hover {
+  filter: sepia(0) contrast(1.03) brightness(1) saturate(1.05);
+}
+
+/* Continuous marquee for the dark ticker strip */
+@keyframes ticker-scroll {
+  0% {
+    transform: translateX(0%);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.animate-ticker {
+  display: flex;
+  width: max-content;
+  animation: ticker-scroll 48s linear infinite;
+}
+
+.animate-ticker:hover {
+  animation-play-state: paused;
+}
+
+/* Printing press animations */
+@keyframes roller-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes press-vibrate {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  25% {
+    transform: translateY(-1.5px);
+  }
+  50% {
+    transform: translateY(1px);
+  }
+  75% {
+    transform: translateY(-0.5px);
+  }
+}
+
+@keyframes carriage-slide {
+  0%,
+  100% {
+    transform: translateX(-28px);
+  }
+  50% {
+    transform: translateX(28px);
+  }
+}
+
+@keyframes paper-unroll {
+  0% {
+    clip-path: inset(0 0 100% 0);
+    transform: translateY(-28px);
+    opacity: 0.35;
+  }
+  100% {
+    clip-path: inset(0 0 0% 0);
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+@keyframes sheet-drop {
+  0% {
+    opacity: 0;
+    transform: translateY(-18px) scale(0.985);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-roller {
+  animation: roller-spin 1.1s linear infinite;
+}
+
+.animate-roller-reverse {
+  animation: roller-spin 1.4s linear infinite reverse;
+}
+
+.animate-press-body {
+  animation: press-vibrate 0.22s ease-in-out infinite;
+}
+
+.animate-carriage {
+  animation: carriage-slide 0.9s ease-in-out infinite;
+}
+
+.animate-paper-unroll {
+  animation: paper-unroll 1.85s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-sheet-drop {
+  animation: sheet-drop 0.55s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Drop cap for readable newspaper feature lead paragraphs */
+.drop-cap::first-letter {
+  float: left;
+  font-family: var(--font-playfair), Georgia, serif;
+  font-size: 3.1rem;
+  line-height: 0.85;
+  padding-right: 0.45rem;
+  padding-top: 0.25rem;
+  font-weight: 900;
+  color: var(--ink);
+}
+
+/* Print stylesheet so user can actually print the broadsheet cleanly */
+@media print {
+  .wood-desk {
+    background: #ffffff !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+  .broadsheet-paper {
+    box-shadow: none !important;
+    border: none !important;
+    background: #ffffff !important;
+    max-width: 100% !important;
+  }
+}

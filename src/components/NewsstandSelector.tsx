@@ -1,0 +1,308 @@
+"use client";
+
+import React from "react";
+import {
+  Bot,
+  Check,
+  Cpu,
+  Film,
+  Gamepad2,
+  Globe2,
+  Landmark,
+  Printer,
+  Rocket,
+  Sparkles,
+  TrendingUp,
+  Trophy,
+  Volume2,
+  VolumeX,
+} from "lucide-react";
+import { HeroCrest } from "@/components/HeroCrest";
+import { EDITION_PRESETS, TOPICS, WEATHER_CITIES } from "@/lib/topics";
+import { TopicId } from "@/types/news";
+
+interface NewsstandSelectorProps {
+  selectedTopics: TopicId[];
+  onToggleTopic: (id: TopicId) => void;
+  onSelectPreset: (topics: TopicId[]) => void;
+  onPrint: () => void;
+  selectedCity: string;
+  onChangeCity: (cityId: string) => void;
+  fullColorPhotos: boolean;
+  onTogglePhotoMode: () => void;
+  soundEnabled: boolean;
+  onToggleSound: () => void;
+  savedCount: number;
+  onOpenSavedShortcut?: () => void;
+}
+
+const TOPIC_ICONS: Record<TopicId, React.ReactNode> = {
+  tech: <Cpu className="w-5 h-5" />,
+  ai: <Bot className="w-5 h-5" />,
+  games: <Gamepad2 className="w-5 h-5" />,
+  sports: <Trophy className="w-5 h-5" />,
+  financial: <Landmark className="w-5 h-5" />,
+  stocks: <TrendingUp className="w-5 h-5" />,
+  world: <Globe2 className="w-5 h-5" />,
+  science: <Rocket className="w-5 h-5" />,
+  culture: <Film className="w-5 h-5" />,
+};
+
+function getGreeting(): string {
+  const hr = new Date().getHours();
+  if (hr < 12) return "Good Morning";
+  if (hr < 17) return "Good Afternoon";
+  return "Good Evening";
+}
+
+export function NewsstandSelector({
+  selectedTopics,
+  onToggleTopic,
+  onSelectPreset,
+  onPrint,
+  selectedCity,
+  onChangeCity,
+  fullColorPhotos,
+  onTogglePhotoMode,
+  soundEnabled,
+  onToggleSound,
+  savedCount,
+  onOpenSavedShortcut,
+}: NewsstandSelectorProps) {
+  const todayStr = new Date().toLocaleDateString("en-US", {
+    weekday: "long",
+    month: "long",
+    day: "numeric",
+    year: "numeric",
+  });
+
+  const allSelected = selectedTopics.length === TOPICS.length;
+
+  return (
+    <div className="min-h-screen py-6 sm:py-10 px-3 sm:px-6 flex flex-col items-center justify-center">
+      <main className="broadsheet-paper w-full max-w-[1040px] px-5 sm:px-10 py-7 sm:py-9 animate-sheet-drop">
+        {/* Top Masthead Header */}
+        <header className="border-b-2 border-[#2b231a] pb-4">
+          <div className="flex flex-col md:flex-row items-center justify-between gap-4">
+            <div className="flex items-center gap-4">
+              <HeroCrest className="w-16 h-16 sm:w-20 sm:h-20 shrink-0" />
+              <div>
+                <div className="font-stamp text-[11px] uppercase tracking-[0.22em] text-[#5c4d3b]">
+                  ESTABLISHED 2026 · MORNING TYPESETTING DESK
+                </div>
+                <h1 className="font-masthead text-4xl sm:text-6xl font-black tracking-tight text-[#1b1611] leading-none mt-1">
+                  Hero<span className="italic font-bold">READ</span>
+                </h1>
+                <p className="font-body italic text-sm sm:text-base text-[#4b4033] mt-1">
+                  Custom Live Broadsheet — Freshly Inked to Your Exact Interests
+                </p>
+              </div>
+            </div>
+
+            <div className="ink-box px-4 py-2.5 bg-[#f6f0e3] text-center md:text-right shrink-0">
+              <div className="font-condensed text-xs uppercase tracking-[0.18em] font-bold text-[#8f2d1f]">
+                PRESS ORDER SLIP
+              </div>
+              <div className="font-body text-sm font-semibold text-[#1b1611] mt-0.5">
+                {todayStr}
+              </div>
+              <div className="font-ticker text-[11px] text-[#5c4d3b] mt-0.5">
+                LIVE WIRE READY · EDITION 24/7
+              </div>
+            </div>
+          </div>
+        </header>
+
+        {/* Dark Ink Ribbon */}
+        <div className="bg-[#1e1812] text-[#f2ead9] px-4 py-2 mt-3 flex flex-wrap items-center justify-between gap-2 text-xs font-condensed tracking-[0.14em] uppercase">
+          <span className="flex items-center gap-2">
+            <span>★</span>
+            <span>{getGreeting()}, Reader — Choose What News Goes To Press Today</span>
+            <span>★</span>
+          </span>
+          <span className="font-ticker text-[11px] text-[#d9ccb2]">
+            {selectedTopics.length} {selectedTopics.length === 1 ? "DESK" : "DESKS"} QUEUED
+          </span>
+        </div>
+
+        {/* Presets & Quick Controls */}
+        <section className="mt-5 pb-4 border-b border-[#2b231a]/30 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-condensed text-xs uppercase tracking-widest font-bold text-[#4b4033] mr-1 flex items-center gap-1">
+              <Sparkles className="w-3.5 h-3.5 text-[#8f2d1f]" /> Quick Editions:
+            </span>
+            {EDITION_PRESETS.map((preset) => {
+              const isMatch =
+                preset.topics.length === selectedTopics.length &&
+                preset.topics.every((t) => selectedTopics.includes(t));
+              return (
+                <button
+                  key={preset.id}
+                  type="button"
+                  onClick={() => onSelectPreset(preset.topics)}
+                  className={`px-3 py-1.5 text-xs font-condensed uppercase tracking-wider border transition-colors cursor-pointer ${
+                    isMatch
+                      ? "bg-[#1e1812] text-[#f2ead9] border-[#1e1812]"
+                      : "bg-[#f6f0e3] text-[#1b1611] border-[#2b231a]/50 hover:bg-[#e5dac2]"
+                  }`}
+                  title={preset.description}
+                >
+                  {preset.label}
+                </button>
+              );
+            })}
+            <button
+              type="button"
+              onClick={() =>
+                onSelectPreset(allSelected ? ["tech", "ai"] : TOPICS.map((t) => t.id))
+              }
+              className="px-3 py-1.5 text-xs font-condensed uppercase tracking-wider border border-dashed border-[#2b231a] text-[#8f2d1f] hover:bg-[#e5dac2] cursor-pointer"
+            >
+              {allSelected ? "Reset to Essentials" : "Select All 9"}
+            </button>
+          </div>
+
+          {savedCount > 0 && onOpenSavedShortcut && (
+            <button
+              type="button"
+              onClick={onOpenSavedShortcut}
+              className="font-stamp text-xs underline underline-offset-4 text-[#8f2d1f] hover:text-[#1b1611] cursor-pointer self-start lg:self-auto"
+            >
+              ★ Open {savedCount} Saved Clipping{savedCount === 1 ? "" : "s"}
+            </button>
+          )}
+        </section>
+
+        {/* Multi-Select Topic Grid */}
+        <section className="mt-5" aria-label="Select newspaper sections">
+          <div className="flex items-baseline justify-between mb-3">
+            <h2 className="font-condensed text-xl sm:text-2xl font-bold uppercase tracking-wide text-[#1b1611]">
+              Select Today&apos;s Newspaper Sections
+            </h2>
+            <span className="font-body italic text-sm text-[#4b4033]">
+              Pick one or as many as you&apos;d like
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+            {TOPICS.map((topic) => {
+              const active = selectedTopics.includes(topic.id);
+              return (
+                <button
+                  key={topic.id}
+                  type="button"
+                  onClick={() => onToggleTopic(topic.id)}
+                  aria-pressed={active}
+                  className={`group relative text-left p-4 border-2 transition-all cursor-pointer flex flex-col justify-between min-h-[118px] ${
+                    active
+                      ? "bg-[#f8f3e7] border-[#1b1611] shadow-[4px_4px_0_#1b1611] -translate-y-0.5"
+                      : "bg-[#ebe1cb]/75 border-[#2b231a]/40 hover:border-[#1b1611] hover:bg-[#f4ecda]"
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-center gap-2.5">
+                      <span
+                        className={`p-2 border ${
+                          active
+                            ? "bg-[#1e1812] text-[#f2ead9] border-[#1e1812]"
+                            : "bg-[#dfd3ba] text-[#2b231a] border-[#2b231a]/40"
+                        }`}
+                      >
+                        {TOPIC_ICONS[topic.id]}
+                      </span>
+                      <div>
+                        <div className="font-ticker text-[10px] tracking-widest text-[#6a5a47] uppercase">
+                          {topic.stampCode} · {topic.deskName}
+                        </div>
+                        <div className="font-masthead text-xl font-black text-[#1b1611] leading-tight">
+                          {topic.label}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div
+                      className={`w-6 h-6 border-2 flex items-center justify-center shrink-0 transition-colors ${
+                        active
+                          ? "bg-[#8f2d1f] border-[#8f2d1f] text-[#f7f1e3]"
+                          : "border-[#2b231a]/50 bg-transparent text-transparent"
+                      }`}
+                    >
+                      <Check className="w-4 h-4 stroke-[3]" />
+                    </div>
+                  </div>
+
+                  <div className="mt-3 flex items-center justify-between gap-2">
+                    <p className="font-body text-sm text-[#42372b] leading-snug">
+                      {topic.tagline}
+                    </p>
+                    {active && (
+                      <span className="font-stamp text-[10px] px-1.5 py-0.5 border border-[#8f2d1f] text-[#8f2d1f] uppercase tracking-wider shrink-0 -rotate-2 bg-[#f8f3e7]">
+                        IN PRESS
+                      </span>
+                    )}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* Bottom Edition Preferences + Print Action Bar */}
+        <footer className="mt-6 pt-5 border-t-2 border-[#2b231a] flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4">
+          <div className="flex flex-wrap items-center gap-3 text-sm">
+            <label className="flex items-center gap-2 bg-[#e6dac0] border border-[#2b231a]/45 px-3 py-2">
+              <span className="font-condensed text-xs uppercase tracking-wider font-bold text-[#2b231a]">
+                Weather Ear:
+              </span>
+              <select
+                value={selectedCity}
+                onChange={(e) => onChangeCity(e.target.value)}
+                className="bg-transparent font-body font-semibold text-[#1b1611] focus:outline-none cursor-pointer"
+              >
+                {WEATHER_CITIES.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <button
+              type="button"
+              onClick={onTogglePhotoMode}
+              className="bg-[#e6dac0] border border-[#2b231a]/45 px-3 py-2 font-condensed text-xs uppercase tracking-wider font-bold text-[#2b231a] hover:bg-[#ddd0b2] cursor-pointer"
+            >
+              Photos: {fullColorPhotos ? "Full Color" : "Vintage Halftone"}
+            </button>
+
+            <button
+              type="button"
+              onClick={onToggleSound}
+              className="bg-[#e6dac0] border border-[#2b231a]/45 px-3 py-2 font-condensed text-xs uppercase tracking-wider font-bold text-[#2b231a] hover:bg-[#ddd0b2] flex items-center gap-1.5 cursor-pointer"
+              title="Toggle mechanical press sound"
+            >
+              {soundEnabled ? (
+                <Volume2 className="w-3.5 h-3.5 text-[#8f2d1f]" />
+              ) : (
+                <VolumeX className="w-3.5 h-3.5" />
+              )}
+              Press Audio: {soundEnabled ? "On" : "Muted"}
+            </button>
+          </div>
+
+          <button
+            type="button"
+            disabled={selectedTopics.length === 0}
+            onClick={onPrint}
+            className="group bg-[#1e1812] hover:bg-[#8f2d1f] disabled:opacity-45 disabled:cursor-not-allowed text-[#f5efe1] px-7 py-4 border-2 border-[#1b1611] shadow-[5px_5px_0_#8f2d1f] hover:shadow-[3px_3px_0_#1b1611] active:translate-y-0.5 transition-all flex items-center justify-center gap-3 cursor-pointer"
+          >
+            <Printer className="w-5 h-5 group-hover:scale-110 transition-transform" />
+            <span className="font-condensed text-lg sm:text-xl uppercase tracking-[0.14em] font-bold">
+              Print My HeroREAD ({selectedTopics.length})
+            </span>
+          </button>
+        </footer>
+      </main>
+    </div>
+  );
+}

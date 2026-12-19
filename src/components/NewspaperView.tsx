@@ -1,0 +1,1320 @@
+"use client";
+
+import React, { useMemo, useState } from "react";
+import {
+  ArrowDownRight,
+  ArrowUpRight,
+  Bookmark,
+  CloudSun,
+  Eye,
+  Newspaper,
+  Printer,
+  RefreshCw,
+  Search,
+  Sparkles,
+  TrendingUp,
+  Type,
+} from "lucide-react";
+import { HeroCrest } from "@/components/HeroCrest";
+import { NewsImage } from "@/components/NewsImage";
+import { TOPIC_MAP, WEATHER_CITIES } from "@/lib/topics";
+import { EditionData, NewsArticle, TopicId } from "@/types/news";
+
+interface NewspaperViewProps {
+  edition: EditionData;
+  onSelectArticle: (article: NewsArticle) => void;
+  onReprint: () => void;
+  onRefreshLive: () => void;
+  refreshing: boolean;
+  selectedCity: string;
+  onChangeCity: (cityId: string) => void;
+  fullColorPhotos: boolean;
+  onTogglePhotoMode: () => void;
+  largeText: boolean;
+  onToggleLargeText: () => void;
+  savedArticles: NewsArticle[];
+  onToggleSave: (article: NewsArticle) => void;
+  initialTab?: "front" | "sections" | "markets" | "saved";
+}
+
+type TabId = "front" | "sections" | "markets" | "saved";
+
+function formatTimeAgo(iso: string): string {
+  const diffMs = Date.now() - new Date(iso).getTime();
+  const mins = Math.max(1, Math.floor(diffMs / 60000));
+  if (mins < 60) return `${mins}m ago`;
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return `${hrs}h ago`;
+  return `${Math.floor(hrs / 24)}d ago`;
+}
+
+function formatPrice(price: number): string {
+  if (price >= 1000) return price.toLocaleString("en-US", { maximumFractionDigits: 2 });
+  if (price >= 10) return price.toFixed(2);
+  return price.toFixed(3);
+}
+
+const DAILY_TRIVIA = [
+  {
+    q: "Which 19th-century invention allowed newspapers like HeroREAD to print thousands of sheets per hour on continuous paper rolls?",
+    options: ["Rotary Printing Press", "Daguerreotype", "Linotype Telegraph"],
+    answer: 0,
+    fact: "Richard March Hoe's rotary printing press (1843) revolutionized mass-market daily broadsheets!",
+  },
+  {
+    q: "In classic newspaper terminology, what is the large headline banner across the very top of the front page called?",
+    options: ["A Footnote", "A Masthead / Skyline", "A Gutter"],
+    answer: 1,
+    fact: "The masthead & skyline announce the paper's identity and biggest breaking story of the day.",
+  },
+];
+
+export function NewspaperView({
+  edition,
+  onSelectArticle,
+  onReprint,
+  onRefreshLive,
+  refreshing,
+  selectedCity,
+  onChangeCity,
+  fullColorPhotos,
+  onTogglePhotoMode,
+  largeText,
+  onToggleLargeText,
+  savedArticles,
+  onToggleSave,
+  initialTab = "front",
+}: NewspaperViewProps) {
+  const [activeTab, setActiveTab] = useState<TabId>(initialTab);
+  const [topicFilter, setTopicFilter] = useState<TopicId | "all">("all");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [triviaChoice, setTriviaChoice] = useState<number | null>(null);
+  const [subscriberEmail, setSubscriberEmail] = useState("");
+  const [subscribedMsg, setSubscribedMsg] = useState(false);
+
+  const savedIds = useMemo(() => new Set(savedArticles.map((a) => a.id)), [savedArticles]);
+
+  const filteredArticles = useMemo(() => {
+    return edition.articles.filter((art) => {
+      if (topicFilter !== "all" && art.topic !== topicFilter) return false;
+      if (searchQuery.trim()) {
+        const q = searchQuery.toLowerCase();
+        return (
+          art.title.toLowerCase().includes(q) ||
+          art.summary.toLowerCase().includes(q) ||
+          art.source.toLowerCase().includes(q) ||
+          art.topicLabel.toLowerCase().includes(q)
+        );
+      }
+      return true;
+    });
+  }, [edition.articles, topicFilter, searchQuery]);
+
+  // Prioritize stories with real photos for prominent photo slots
+  const photoArticles = useMemo(
+    () => filteredArticles.filter((a) => Boolean(a.image)),
+    [filteredArticles]
+  );
+
+  const leadArticle = photoArticles[0] ?? filteredArticles[0] ?? null;
+  const usedIds = new Set<string>(leadArticle ? [leadArticle.id] : []);
+
+  const takeNext = (count: number, preferPhoto = false): NewsArticle[] => {
+    const pool = preferPhoto
+      ? [...photoArticles, ...filteredArticles]
+      : filteredArticles;
+    const picked: NewsArticle[] = [];
+    for (const art of pool) {
+      if (usedIds.has(art.id)) continue;
+      usedIds.add(art.id);
+      picked.push(art);
+      if (picked.length >= count) break;
+    }
+    return picked;
+  };
+
+  const rankedList = takeNext(5, false);
+  const wireFeaturePhoto = takeNext(1, true)[0] ?? null;
+  const wireDispatches = takeNext(3, false);
+  const fourPanelStrip = takeNext(4, true);
+  const pictureGallery = takeNext(5, true);
+  const briefHighlights = takeNext(4, false);
+
+  const todayFormatted = new Date(edition.generatedAt).toLocaleDateString("en-US", {
+    weekday: "long",
+    month: "long",
+    day: "numeric",
+    year: "numeric",
+  });
+
+  const trivia = DAILY_TRIVIA[new Date().getDate() % DAILY_TRIVIA.length];
+  const bodySizeClass = largeText ? "text-[17px] leading-[1.72]" : "text-[15.5px] leading-[1.65]";
+
+  const tickerItems = useMemo(() => {
+    const quoteStrings = edition.markets.map(
+      (q) =>
+        `${q.symbol} $${formatPrice(q.price)} (${q.changePercent >= 0 ? "+" : ""}${q.changePercent.toFixed(2)}%)`
+    );
+    const headlineStrings = edition.articles
+      .slice(0, 8)
+      .map((a) => `${a.topicLabel.toUpperCase()}: ${a.title}`);
+    return [...quoteStrings, ...headlineStrings];
+  }, [edition.markets, edition.articles]);
+
+  const handleSubscribe = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!subscriberEmail.trim()) return;
+    setSubscribedMsg(true);
+    setSubscriberEmail("");
+    setTimeout(() => setSubscribedMsg(false), 4000);
+  };
+
+  return (
+    <div className="min-h-screen py-5 sm:py-9 px-2 sm:px-6 lg:pl-14 flex flex-col items-center">
+      {/* Mobile Bookmark Navigation */}
+      <nav
+        className="no-print lg:hidden w-full max-w-[1120px] mb-3 flex flex-wrap gap-1.5 justify-center"
+        aria-label="Newspaper sections"
+      >
+        {(
+          [
+            ["front", "Front Page"],
+            ["sections", "All Beats"],
+            ["markets", "Markets"],
+            ["saved", `Saved (${savedArticles.length})`],
+          ] as Array<[TabId, string]>
+        ).map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            onClick={() => setActiveTab(id)}
+            className={`px-3 py-1.5 font-condensed text-xs uppercase tracking-wider border cursor-pointer ${
+              activeTab === id
+                ? "bg-[#efe7d6] text-[#1b1611] border-[#1b1611] font-bold"
+                : "bg-[#2c231a] text-[#e6dac0] border-[#4e3f2f]"
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+        <button
+          type="button"
+          onClick={onReprint}
+          className="px-3 py-1.5 font-condensed text-xs uppercase tracking-wider bg-[#8f2d1f] text-[#f5efe1] border border-[#1b1611] cursor-pointer"
+        >
+          Reprint / Topics
+        </button>
+      </nav>
+
+      {/* Main Weathered Broadsheet Container */}
+      <div className="relative w-full max-w-[1120px]">
+        {/* Left Spine Bookmark Tabs (Desktop — authentic reference detail!) */}
+        <aside
+          className="no-print hidden lg:flex flex-col gap-2.5 absolute -left-[44px] top-44 z-20"
+          aria-label="Broadsheet spine tabs"
+        >
+          {(
+            [
+              ["front", "FRONT"],
+              ["sections", "BEATS"],
+              ["markets", "MARKETS"],
+              ["saved", `SAVED (${savedArticles.length})`],
+            ] as Array<[TabId, string]>
+          ).map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => setActiveTab(id)}
+              className={`w-[44px] py-4 rounded-l-md border border-r-0 font-condensed text-[11px] font-bold tracking-[0.2em] uppercase transition-all cursor-pointer flex items-center justify-center shadow-[-3px_3px_8px_rgba(0,0,0,0.45)] ${
+                activeTab === id
+                  ? "bg-[#efe7d6] text-[#8f2d1f] border-[#2b231a] -translate-x-1"
+                  : "bg-[#3a2f24] text-[#e5d9c0] border-[#1c1610] hover:bg-[#4c3e30]"
+              }`}
+            >
+              <span className="vertical-label">{label}</span>
+            </button>
+          ))}
+          <button
+            type="button"
+            onClick={onReprint}
+            title="Choose different topics & reprint"
+            className="w-[44px] py-4 rounded-l-md border border-r-0 border-[#1c1610] bg-[#8f2d1f] hover:bg-[#a63626] text-[#f6efe0] font-condensed text-[11px] font-bold tracking-[0.2em] uppercase transition-all cursor-pointer flex items-center justify-center shadow-[-3px_3px_8px_rgba(0,0,0,0.45)]"
+          >
+            <span className="vertical-label">REPRINT</span>
+          </button>
+        </aside>
+
+        <main className="broadsheet-paper px-4 sm:px-9 py-6 sm:py-8">
+          {/* ================= MASTHEAD ================= */}
+          <header className="border-b-2 border-[#2b231a] pb-3.5">
+            <div className="flex flex-col md:flex-row items-center justify-between gap-4">
+              {/* Left Crest + Huge Title */}
+              <div className="flex items-center gap-3 sm:gap-5">
+                <HeroCrest className="w-16 h-16 sm:w-22 sm:h-22 shrink-0" />
+                <div>
+                  <div className="flex flex-wrap items-center gap-2 font-stamp text-[10px] sm:text-[11px] uppercase tracking-[0.2em] text-[#5c4d3b]">
+                    <span>ESTABLISHED 2026</span>
+                    <span>·</span>
+                    <span>{edition.editionNumber}</span>
+                    <span>·</span>
+                    <span className="text-[#8f2d1f] font-bold">LIVE EDITION</span>
+                  </div>
+                  <h1 className="font-masthead text-5xl sm:text-7xl font-black tracking-tight text-[#1b1611] leading-[0.95] mt-1">
+                    Hero<span className="italic font-bold">READ</span>
+                  </h1>
+                  <div className="flex items-center gap-2 mt-1.5">
+                    <span className="h-[1px] w-6 bg-[#2b231a]" />
+                    <p className="font-body italic text-xs sm:text-sm text-[#4b4033]">
+                      Making Live News Readable — Custom Inked From{" "}
+                      {edition.selectedTopics.map((t) => TOPIC_MAP[t]?.label).join(", ")}
+                    </p>
+                    <span className="h-[1px] flex-1 bg-[#2b231a]/40 hidden sm:block" />
+                  </div>
+                </div>
+              </div>
+
+              {/* Right Weather & Live Wire Ear */}
+              <div className="ink-box bg-[#f6f0e3]/90 px-4 py-2.5 flex flex-col items-center md:items-end text-center md:text-right shrink-0 min-w-[215px]">
+                <div className="font-condensed text-[11px] uppercase tracking-[0.18em] font-bold text-[#1b1611]">
+                  {todayFormatted}
+                </div>
+                <div className="flex items-center gap-2 mt-1 text-sm font-body font-semibold text-[#2b231a]">
+                  <CloudSun className="w-4 h-4 text-[#8f2d1f]" />
+                  <span>
+                    {edition.weather.city}: {edition.weather.temperatureC}°C /{" "}
+                    {edition.weather.temperatureF}°F
+                  </span>
+                </div>
+                <div className="font-ticker text-[10px] text-[#5c4d3b] uppercase mt-0.5">
+                  {edition.weather.condition} · WIND {edition.weather.windKmh} KM/H
+                </div>
+              </div>
+            </div>
+          </header>
+
+          {/* ================= DARK STAR TICKER STRIP ================= */}
+          <div className="bg-[#1c1610] text-[#f2ead9] py-2 px-3 mt-2.5 flex items-center gap-3 overflow-hidden border-y border-[#1b1611]">
+            <span className="shrink-0 bg-[#8f2d1f] text-[#f5efe1] px-2 py-0.5 font-condensed text-[11px] uppercase tracking-[0.18em] font-bold">
+              ★ LIVE WIRE
+            </span>
+            <div className="flex-1 overflow-hidden">
+              <div className="animate-ticker font-ticker text-xs tracking-wide whitespace-nowrap">
+                {[...tickerItems, ...tickerItems].map((item, idx) => (
+                  <span key={idx} className="inline-flex items-center gap-3 mr-6">
+                    <span>{item}</span>
+                    <span className="text-[#c79545]">★</span>
+                  </span>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* ================= 4-COLUMN PROMO / UTILITY STRIP ================= */}
+          <section className="no-print grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 border-b-2 border-[#2b231a] divide-y sm:divide-y-0 sm:divide-x divide-[#2b231a]/35 py-3">
+            {/* Col 1: City Weather Switcher */}
+            <div className="px-3 py-1.5 flex flex-col justify-center">
+              <div className="font-condensed text-xs uppercase tracking-[0.16em] font-bold text-[#4b4033]">
+                WEATHER BUREAU
+              </div>
+              <div className="flex items-center justify-between gap-2 mt-1">
+                <select
+                  value={selectedCity}
+                  onChange={(e) => onChangeCity(e.target.value)}
+                  className="bg-[#e6dac0] border border-[#2b231a]/45 px-2 py-1 font-body text-sm font-semibold text-[#1b1611] cursor-pointer w-full"
+                  aria-label="Select weather city"
+                >
+                  {WEATHER_CITIES.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.label} ({c.id === selectedCity ? `${edition.weather.temperatureC}°C` : "Switch"})
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            {/* Col 2: Market Snapshot */}
+            <button
+              type="button"
+              onClick={() => setActiveTab("markets")}
+              className="px-3 py-1.5 text-left hover:bg-[#e7dbc2]/70 transition-colors cursor-pointer"
+            >
+              <div className="font-condensed text-xs uppercase tracking-[0.16em] font-bold text-[#4b4033] flex items-center justify-between">
+                <span>EXCHANGE DESK</span>
+                <TrendingUp className="w-3.5 h-3.5 text-[#8f2d1f]" />
+              </div>
+              <div className="font-masthead text-lg font-black text-[#1b1611] leading-tight mt-0.5">
+                {edition.markets[0]
+                  ? `${edition.markets[0].symbol}: $${formatPrice(edition.markets[0].price)}`
+                  : "Live Markets Ready"}
+              </div>
+              <div className="font-ticker text-[10px] text-[#5c4d3b]">
+                Click for full ticker & crypto ledger →
+              </div>
+            </button>
+
+            {/* Col 3: Reading Comfort Controls */}
+            <div className="px-3 py-1.5 flex flex-col justify-center gap-1.5">
+              <div className="font-condensed text-xs uppercase tracking-[0.16em] font-bold text-[#4b4033]">
+                READING COMFORT
+              </div>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={onToggleLargeText}
+                  className={`flex-1 px-2 py-1 text-[11px] font-condensed uppercase tracking-wider border cursor-pointer flex items-center justify-center gap-1 ${
+                    largeText
+                      ? "bg-[#1e1812] text-[#f2ead9] border-[#1e1812]"
+                      : "bg-[#f6f0e3] text-[#1b1611] border-[#2b231a]/50 hover:bg-[#e5dac2]"
+                  }`}
+                >
+                  <Type className="w-3 h-3" /> {largeText ? "Large Ink" : "Std Ink"}
+                </button>
+                <button
+                  type="button"
+                  onClick={onTogglePhotoMode}
+                  className={`flex-1 px-2 py-1 text-[11px] font-condensed uppercase tracking-wider border cursor-pointer flex items-center justify-center gap-1 ${
+                    fullColorPhotos
+                      ? "bg-[#1e1812] text-[#f2ead9] border-[#1e1812]"
+                      : "bg-[#f6f0e3] text-[#1b1611] border-[#2b231a]/50 hover:bg-[#e5dac2]"
+                  }`}
+                >
+                  <Eye className="w-3 h-3" /> {fullColorPhotos ? "Color" : "Vintage"}
+                </button>
+              </div>
+            </div>
+
+            {/* Col 4: Refresh & Reprint */}
+            <div className="px-3 py-1.5 flex flex-col justify-center gap-1.5">
+              <div className="font-condensed text-xs uppercase tracking-[0.16em] font-bold text-[#4b4033]">
+                PRESS ROOM
+              </div>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={onRefreshLive}
+                  disabled={refreshing}
+                  className="flex-1 px-2 py-1 text-[11px] font-condensed uppercase tracking-wider border border-[#2b231a] bg-[#f6f0e3] hover:bg-[#e5dac2] text-[#1b1611] flex items-center justify-center gap-1 cursor-pointer disabled:opacity-50"
+                >
+                  <RefreshCw className={`w-3 h-3 ${refreshing ? "animate-spin" : ""}`} />
+                  {refreshing ? "Syncing" : "Refresh"}
+                </button>
+                <button
+                  type="button"
+                  onClick={onReprint}
+                  className="flex-1 px-2 py-1 text-[11px] font-condensed uppercase tracking-wider border border-[#1b1611] bg-[#8f2d1f] hover:bg-[#a63626] text-[#f5efe1] flex items-center justify-center gap-1 cursor-pointer"
+                >
+                  <Printer className="w-3 h-3" /> Change Topics
+                </button>
+              </div>
+            </div>
+          </section>
+
+          {/* ================= FILTER & SEARCH BAR ================= */}
+          {(activeTab === "front" || activeTab === "sections") && (
+            <section className="no-print py-3 border-b border-[#2b231a]/30 flex flex-col md:flex-row md:items-center justify-between gap-2.5">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setTopicFilter("all")}
+                  className={`px-2.5 py-1 font-condensed text-xs uppercase tracking-wider border cursor-pointer ${
+                    topicFilter === "all"
+                      ? "bg-[#1e1812] text-[#f2ead9] border-[#1e1812]"
+                      : "bg-transparent text-[#2b231a] border-[#2b231a]/40 hover:bg-[#e4d7bd]"
+                  }`}
+                >
+                  All Selected ({edition.articles.length})
+                </button>
+                {edition.selectedTopics.map((id) => {
+                  const meta = TOPIC_MAP[id];
+                  const count = edition.articles.filter((a) => a.topic === id).length;
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={() => setTopicFilter(id)}
+                      className={`px-2.5 py-1 font-condensed text-xs uppercase tracking-wider border cursor-pointer ${
+                        topicFilter === id
+                          ? "bg-[#8f2d1f] text-[#f5efe1] border-[#8f2d1f]"
+                          : "bg-transparent text-[#2b231a] border-[#2b231a]/40 hover:bg-[#e4d7bd]"
+                      }`}
+                    >
+                      {meta?.label} ({count})
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="relative w-full md:w-64">
+                <Search className="w-3.5 h-3.5 text-[#5c4d3b] absolute left-2.5 top-1/2 -translate-y-1/2" />
+                <input
+                  type="search"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Search today's dispatches..."
+                  className="w-full pl-8 pr-3 py-1.5 bg-[#f7f1e3] border border-[#2b231a]/50 font-body text-sm text-[#1b1611] placeholder:text-[#756754] focus:outline-none focus:border-[#1b1611]"
+                />
+              </div>
+            </section>
+          )}
+
+          {/* ================= TAB 1: FRONT PAGE ================= */}
+          {activeTab === "front" && (
+            <>
+              {filteredArticles.length === 0 ? (
+                <div className="py-16 text-center border-2 border-dashed border-[#2b231a]/40 my-6">
+                  <p className="font-masthead text-2xl font-bold text-[#1b1611]">
+                    No dispatches match &ldquo;{searchQuery}&rdquo;
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSearchQuery("");
+                      setTopicFilter("all");
+                    }}
+                    className="mt-3 px-4 py-2 bg-[#1e1812] text-[#f2ead9] font-condensed text-xs uppercase tracking-wider cursor-pointer"
+                  >
+                    Clear Search Filter
+                  </button>
+                </div>
+              ) : (
+                <>
+                  {/* BOX 1: LEAD HERO STORY + RANKED WIRE + DARK STAMP BRIEF */}
+                  {leadArticle && (
+                    <section className="ink-box mt-4 bg-[#f3ecdc]/55 p-3 sm:p-5 relative">
+                      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+                        {/* Left/Main Lead Story (7 cols) */}
+                        <div className="lg:col-span-7 flex gap-2.5">
+                          <div className="hidden sm:flex items-center justify-center border-r border-[#2b231a]/30 pr-2">
+                            <span className="vertical-label font-condensed text-[11px] font-bold uppercase text-[#5c4d3b]">
+                              FRONT PAGE · {leadArticle.deskName}
+                            </span>
+                          </div>
+
+                          <div
+                            className="flex-1 group cursor-pointer"
+                            onClick={() => onSelectArticle(leadArticle)}
+                          >
+                            <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-[#2b231a] pb-2 mb-3">
+                              <span className="bg-[#1e1812] text-[#f2ead9] px-2.5 py-0.5 font-condensed text-xs uppercase tracking-[0.18em]">
+                                ★ LEAD DISPATCH · {leadArticle.topicLabel}
+                              </span>
+                              <span className="font-ticker text-xs text-[#5c4d3b]">
+                                {leadArticle.source} · {formatTimeAgo(leadArticle.publishedAt)}
+                              </span>
+                            </div>
+
+                            <h2 className="font-condensed text-3xl sm:text-5xl font-bold uppercase tracking-tight text-[#1b1611] leading-[1.02] group-hover:text-[#8f2d1f] transition-colors">
+                              {leadArticle.title}
+                            </h2>
+
+                            <div className="mt-3.5 relative">
+                              <NewsImage
+                                src={leadArticle.image}
+                                alt={leadArticle.title}
+                                topic={leadArticle.topic}
+                                fullColor={fullColorPhotos}
+                                className="w-full h-60 sm:h-80"
+                              />
+                              <div className="flex items-center justify-between mt-1.5 text-[11px] font-stamp text-[#5c4d3b]">
+                                <span>FIG 1. {leadArticle.source.toUpperCase()} WIRE PLATE</span>
+                                <span>{leadArticle.readTimeMin} MIN READ</span>
+                              </div>
+                            </div>
+
+                            <p className={`mt-3 font-body text-[#241d15] drop-cap ${bodySizeClass}`}>
+                              {leadArticle.summary}
+                            </p>
+
+                            <div className="mt-3 flex items-center justify-between">
+                              <span className="font-condensed text-xs uppercase tracking-[0.16em] font-bold text-[#8f2d1f] group-hover:underline">
+                                Open Full Clipping →
+                              </span>
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  onToggleSave(leadArticle);
+                                }}
+                                className="font-stamp text-xs text-[#4b4033] hover:text-[#1b1611] flex items-center gap-1 cursor-pointer"
+                              >
+                                <Bookmark
+                                  className="w-3.5 h-3.5"
+                                  fill={savedIds.has(leadArticle.id) ? "currentColor" : "none"}
+                                />
+                                {savedIds.has(leadArticle.id) ? "Saved" : "Clip"}
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Right Column: Numbered Top Stories + Dark Stamp Callout (5 cols) */}
+                        <div className="lg:col-span-5 flex flex-col justify-between gap-4 lg:border-l lg:border-[#2b231a]/35 lg:pl-5">
+                          <div className="space-y-3">
+                            <div className="flex items-center justify-between border-b border-[#2b231a]/40 pb-1.5">
+                              <span className="font-condensed text-sm uppercase tracking-[0.16em] font-bold text-[#1b1611]">
+                                TOP EDITION BULLETINS
+                              </span>
+                              <span className="font-ticker text-[10px] text-[#5c4d3b]">
+                                RANKED LIVE
+                              </span>
+                            </div>
+
+                            {rankedList.map((art, i) => (
+                              <div
+                                key={art.id}
+                                onClick={() => onSelectArticle(art)}
+                                className="group cursor-pointer border-b border-[#2b231a]/20 pb-2.5 last:border-b-0"
+                              >
+                                <div className="flex items-baseline gap-2.5">
+                                  <span className="font-masthead text-2xl font-black text-[#1b1611] leading-none shrink-0">
+                                    {rankedList.length - i}.
+                                  </span>
+                                  <div>
+                                    <div className="font-ticker text-[10px] uppercase text-[#8f2d1f] mb-0.5">
+                                      {art.topicLabel} · {art.source} · {formatTimeAgo(art.publishedAt)}
+                                    </div>
+                                    <h3 className="font-body font-bold text-base leading-snug text-[#1b1611] group-hover:text-[#8f2d1f] transition-colors">
+                                      {art.title}
+                                    </h3>
+                                  </div>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+
+                          {/* Dark Ink Stamp Box (matches "EXCLUSIVE: TEAM FANNYPACK IS AMAZING"!) */}
+                          <div className="bg-[#1e1812] text-[#f2ead9] p-4 border-2 border-[#1b1611] text-center shadow-[4px_4px_0_rgba(43,35,26,0.35)]">
+                            <div className="font-stamp text-[11px] tracking-[0.22em] text-[#d6b376] uppercase">
+                              EXCLUSIVE CUSTOM PRINT:
+                            </div>
+                            <div className="font-masthead text-2xl sm:text-3xl font-black tracking-tight mt-1">
+                              Hero<span className="italic">READ</span> IS LIVE
+                            </div>
+                            <div className="font-body italic text-xs text-[#d6cab2] mt-1">
+                              {edition.articles.length} verified dispatches across{" "}
+                              {edition.selectedTopics.length} selected beats ·{" "}
+                              {edition.markets.length} live quotes
+                            </div>
+                            <div className="mt-2.5 flex justify-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() => setActiveTab("sections")}
+                                className="px-3 py-1 bg-[#f2ead9] text-[#1b1611] font-condensed text-xs uppercase tracking-wider font-bold hover:bg-[#d6b376] cursor-pointer"
+                              >
+                                Browse All Beats
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </section>
+                  )}
+
+                  {/* BOX 2: "NEWS & WIRE" 3-COLUMN FEATURE BLOCK (matches "NEWS & EVENTS"!) */}
+                  {(wireDispatches.length > 0 || wireFeaturePhoto) && (
+                    <section className="ink-box mt-5 p-4 sm:p-5 bg-[#efe7d6]/80 relative">
+                      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+                        {/* Left column: Dark-ribbon timestamped dispatches */}
+                        <div className="lg:col-span-4 space-y-3.5">
+                          {wireDispatches.map((art) => (
+                            <div
+                              key={art.id}
+                              onClick={() => onSelectArticle(art)}
+                              className="group cursor-pointer border-b border-[#2b231a]/25 pb-3 last:border-b-0"
+                            >
+                              <span className="inline-block bg-[#1e1812] text-[#f2ead9] px-2 py-0.5 font-ticker text-[10px] uppercase tracking-wider">
+                                » {art.topicLabel} · {formatTimeAgo(art.publishedAt)}
+                              </span>
+                              <h3 className="font-masthead font-bold text-base sm:text-lg text-[#1b1611] leading-snug mt-1.5 group-hover:text-[#8f2d1f]">
+                                {art.title}
+                              </h3>
+                              <p className="font-body text-sm text-[#42372b] line-clamp-2 mt-1">
+                                {art.summary}
+                              </p>
+                            </div>
+                          ))}
+                        </div>
+
+                        {/* Center Woodblock Typographic Feature */}
+                        <div className="lg:col-span-3 flex flex-col items-center justify-center text-center border-y lg:border-y-0 lg:border-x border-[#2b231a]/30 py-4 px-2 select-none">
+                          <div className="font-condensed text-5xl sm:text-6xl font-bold tracking-tight text-[#1b1611] leading-none">
+                            NEWS
+                          </div>
+                          <div className="font-masthead italic text-7xl sm:text-8xl font-black text-[#8f2d1f] leading-[0.8] my-1">
+                            &amp;
+                          </div>
+                          <div className="font-condensed text-5xl sm:text-6xl font-bold tracking-tight text-[#1b1611] leading-none">
+                            WIRE
+                          </div>
+                          <div className="font-stamp text-[10px] uppercase tracking-[0.2em] text-[#5c4d3b] mt-2">
+                            HOURLY DISPATCHES
+                          </div>
+                        </div>
+
+                        {/* Right Featured Photo Story */}
+                        {wireFeaturePhoto && (
+                          <div
+                            className="lg:col-span-5 flex gap-2.5 group cursor-pointer"
+                            onClick={() => onSelectArticle(wireFeaturePhoto)}
+                          >
+                            <div className="flex-1 flex flex-col justify-between">
+                              <div>
+                                <NewsImage
+                                  src={wireFeaturePhoto.image}
+                                  alt={wireFeaturePhoto.title}
+                                  topic={wireFeaturePhoto.topic}
+                                  fullColor={fullColorPhotos}
+                                  className="w-full h-52 sm:h-60"
+                                />
+                                <div className="font-ticker text-[10px] uppercase text-[#8f2d1f] mt-2">
+                                  {wireFeaturePhoto.topicLabel} · {wireFeaturePhoto.source}
+                                </div>
+                                <h3 className="font-masthead text-xl font-black text-[#1b1611] leading-snug mt-1 group-hover:text-[#8f2d1f]">
+                                  {wireFeaturePhoto.title}
+                                </h3>
+                                <p className="font-body text-sm text-[#3d3326] mt-1.5 line-clamp-3">
+                                  {wireFeaturePhoto.summary}
+                                </p>
+                              </div>
+                              <span className="font-condensed text-xs uppercase tracking-wider font-bold text-[#8f2d1f] mt-2 inline-block">
+                                Read Full Dispatch →
+                              </span>
+                            </div>
+                            <div className="hidden sm:flex items-center justify-center border-l border-[#2b231a]/30 pl-2">
+                              <span className="vertical-label-right font-condensed text-[11px] font-bold uppercase text-[#5c4d3b]">
+                                FEATURED REPORT
+                              </span>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    </section>
+                  )}
+
+                  {/* BOX 3: 4-PANEL QUICK WIRE STRIP (matches "KICKIN' IT" 4-panel strip!) */}
+                  {fourPanelStrip.length > 0 && (
+                    <section className="ink-box mt-5 p-3.5 sm:p-4 bg-[#f5efe1]/75">
+                      <div className="flex gap-3">
+                        <div className="hidden sm:flex items-center justify-center border-r-2 border-[#2b231a] pr-2.5">
+                          <span className="vertical-label font-condensed text-xs font-bold uppercase text-[#1b1611]">
+                            QUICK WIRE · 4-PANEL
+                          </span>
+                        </div>
+
+                        <div className="flex-1 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                          {fourPanelStrip.map((art) => (
+                            <article
+                              key={art.id}
+                              onClick={() => onSelectArticle(art)}
+                              className="group cursor-pointer border-2 border-[#2b231a] bg-[#efe7d6] p-2.5 flex flex-col justify-between hover:-translate-y-0.5 transition-transform shadow-[2px_2px_0_#2b231a]"
+                            >
+                              <div>
+                                <div className="flex items-center justify-between text-[10px] font-ticker uppercase text-[#5c4d3b] mb-1.5">
+                                  <span className="font-bold text-[#8f2d1f]">{art.topicLabel}</span>
+                                  <span>{formatTimeAgo(art.publishedAt)}</span>
+                                </div>
+                                <NewsImage
+                                  src={art.image}
+                                  alt={art.title}
+                                  topic={art.topic}
+                                  fullColor={fullColorPhotos}
+                                  className="w-full h-32"
+                                />
+                                <h3 className="font-masthead font-bold text-sm leading-snug text-[#1b1611] mt-2 group-hover:text-[#8f2d1f] line-clamp-3">
+                                  {art.title}
+                                </h3>
+                              </div>
+                              <div className="font-stamp text-[10px] text-[#5c4d3b] mt-2 pt-1.5 border-t border-[#2b231a]/20 flex justify-between">
+                                <span>{art.source}</span>
+                                <span>CLIP →</span>
+                              </div>
+                            </article>
+                          ))}
+                        </div>
+                      </div>
+                    </section>
+                  )}
+
+                  {/* BOX 4: 3-COLUMN LEDGER, ON THIS DAY & BEAT HIGHLIGHTS (matches "SCHEDULE OF EVENTS"!) */}
+                  <section className="ink-box mt-5 p-4 sm:p-5 bg-[#efe7d6]/90">
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-6 divide-y md:divide-y-0 md:divide-x divide-[#2b231a]/30">
+                      {/* Column 1: Live Markets Ledger */}
+                      <div className="md:pr-4">
+                        <h3 className="font-condensed text-lg uppercase tracking-wider font-bold text-[#1b1611] border-b border-[#2b231a] pb-1">
+                          ◆ WALL ST. &amp; CRYPTO LEDGER
+                        </h3>
+                        <p className="font-body text-xs italic text-[#4b4033] mt-1.5">
+                          Live market quotes pulled directly from the exchange wire.
+                        </p>
+
+                        <div className="bg-[#1e1812] text-[#f2ead9] p-3 mt-3 space-y-1.5">
+                          <div className="font-condensed text-xs uppercase tracking-[0.16em] text-[#d6b376] border-b border-[#4e3f2f] pb-1">
+                            • Market Snapshot
+                          </div>
+                          {edition.markets.slice(0, 6).map((q) => {
+                            const up = q.changePercent >= 0;
+                            return (
+                              <div
+                                key={q.symbol}
+                                className="flex items-center justify-between font-ticker text-xs"
+                              >
+                                <span className="font-semibold">{q.symbol}</span>
+                                <span className="flex items-center gap-2">
+                                  <span>${formatPrice(q.price)}</span>
+                                  <span
+                                    className={`inline-flex items-center ${
+                                      up ? "text-[#7ad68f]" : "text-[#ef7d6f]"
+                                    }`}
+                                  >
+                                    {up ? (
+                                      <ArrowUpRight className="w-3 h-3" />
+                                    ) : (
+                                      <ArrowDownRight className="w-3 h-3" />
+                                    )}
+                                    {Math.abs(q.changePercent).toFixed(2)}%
+                                  </span>
+                                </span>
+                              </div>
+                            );
+                          })}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setActiveTab("markets")}
+                          className="mt-2.5 font-condensed text-xs uppercase tracking-wider font-bold text-[#8f2d1f] hover:underline cursor-pointer"
+                        >
+                          Open Full Market Floor →
+                        </button>
+                      </div>
+
+                      {/* Column 2: On This Day in History */}
+                      <div className="pt-4 md:pt-0 md:px-4">
+                        <h3 className="font-condensed text-lg uppercase tracking-wider font-bold text-[#1b1611] border-b border-[#2b231a] pb-1">
+                          ◆ ON THIS DAY IN HISTORY
+                        </h3>
+                        <div className="space-y-2.5 mt-3">
+                          {edition.history.length > 0 ? (
+                            edition.history.map((ev, idx) => (
+                              <div key={idx} className="font-body text-sm leading-snug text-[#241d15]">
+                                <span className="font-masthead font-black text-[#8f2d1f] mr-1.5">
+                                  {ev.year}:
+                                </span>
+                                <span>{ev.text}</span>
+                              </div>
+                            ))
+                          ) : (
+                            <p className="font-body text-sm text-[#4b4033]">
+                              Historical wire archives are resting for today&apos;s edition.
+                            </p>
+                          )}
+                        </div>
+                        <div className="font-condensed text-xl uppercase font-bold tracking-tight text-[#1b1611] mt-4 pt-2 border-t border-[#2b231a]/30 text-center">
+                          ALMANAC <span className="font-masthead italic font-normal">of</span> RECORD
+                        </div>
+                      </div>
+
+                      {/* Column 3: Quick Read Highlights */}
+                      <div className="pt-4 md:pt-0 md:pl-4">
+                        <h3 className="font-condensed text-lg uppercase tracking-wider font-bold text-[#1b1611] border-b border-[#2b231a] pb-1">
+                          ◆ WIRE BRIEFS IN PRINT
+                        </h3>
+                        <div className="space-y-3 mt-3">
+                          {briefHighlights.map((art) => (
+                            <div
+                              key={art.id}
+                              onClick={() => onSelectArticle(art)}
+                              className="group cursor-pointer border-b border-[#2b231a]/20 pb-2 last:border-b-0"
+                            >
+                              <div className="font-ticker text-[10px] uppercase text-[#8f2d1f]">
+                                {art.topicLabel} · {art.source}
+                              </div>
+                              <h4 className="font-body font-bold text-sm text-[#1b1611] group-hover:text-[#8f2d1f] leading-snug mt-0.5">
+                                {art.title}
+                              </h4>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                  </section>
+
+                  {/* BOX 5: "TODAY IN PICTURES" 5-PHOTO GALLERY (matches "WALKERS OF THE YEAR"!) */}
+                  {pictureGallery.length > 0 && (
+                    <section className="ink-box mt-5 p-4 sm:p-5 bg-[#f5efe1]/75">
+                      <div className="border-b-2 border-[#2b231a] pb-2 mb-4 flex flex-wrap items-baseline justify-between gap-2">
+                        <h2 className="font-condensed text-3xl sm:text-4xl font-bold uppercase tracking-tight text-[#1b1611]">
+                          TODAY IN <span className="font-masthead italic font-black text-[#8f2d1f]">Pictures</span>
+                        </h2>
+                        <span className="font-stamp text-xs text-[#5c4d3b] uppercase">
+                          CLICK ANY PLATE TO READ DISPATCH
+                        </span>
+                      </div>
+
+                      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5">
+                        {pictureGallery.map((art) => (
+                          <div
+                            key={art.id}
+                            onClick={() => onSelectArticle(art)}
+                            className="group cursor-pointer flex flex-col"
+                          >
+                            <NewsImage
+                              src={art.image}
+                              alt={art.title}
+                              topic={art.topic}
+                              fullColor={fullColorPhotos}
+                              className="w-full h-36 sm:h-40"
+                            />
+                            <div className="font-stamp text-[10px] text-[#8f2d1f] uppercase mt-1.5 text-center">
+                              {art.topicLabel} · {art.source}
+                            </div>
+                            <h3 className="font-body font-bold text-xs sm:text-sm text-center text-[#1b1611] leading-snug mt-0.5 line-clamp-3 group-hover:text-[#8f2d1f]">
+                              {art.title}
+                            </h3>
+                          </div>
+                        ))}
+                      </div>
+                    </section>
+                  )}
+
+                  {/* BOX 6: COMPLETE SELECTED BEATS DIRECTORY */}
+                  <section className="mt-6">
+                    <div className="flex items-center justify-between border-y-2 border-[#2b231a] py-2 mb-4">
+                      <h2 className="font-condensed text-2xl font-bold uppercase tracking-wider text-[#1b1611] flex items-center gap-2">
+                        <Newspaper className="w-5 h-5 text-[#8f2d1f]" />
+                        {topicFilter === "all"
+                          ? "All Stories In Your Edition"
+                          : `${TOPIC_MAP[topicFilter]?.label} Section`}
+                      </h2>
+                      <span className="font-ticker text-xs text-[#5c4d3b]">
+                        SHOWING {filteredArticles.length} DISPATCHES
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+                      {filteredArticles.slice(0, 18).map((art) => (
+                        <article
+                          key={art.id}
+                          onClick={() => onSelectArticle(art)}
+                          className="group cursor-pointer border border-[#2b231a]/45 bg-[#f7f1e3]/75 p-3.5 flex flex-col justify-between hover:border-[#1b1611] hover:shadow-[4px_4px_0_#2b231a] transition-all"
+                        >
+                          <div>
+                            <div className="flex items-center justify-between gap-2 text-[10px] font-ticker uppercase text-[#5c4d3b] mb-2">
+                              <span className="bg-[#1e1812] text-[#f2ead9] px-1.5 py-0.5">
+                                {art.topicLabel}
+                              </span>
+                              <span>
+                                {art.source} · {formatTimeAgo(art.publishedAt)}
+                              </span>
+                            </div>
+
+                            {art.image && (
+                              <NewsImage
+                                src={art.image}
+                                alt={art.title}
+                                topic={art.topic}
+                                fullColor={fullColorPhotos}
+                                className="w-full h-40 mb-2.5"
+                              />
+                            )}
+
+                            <h3 className="font-masthead font-bold text-lg text-[#1b1611] leading-snug group-hover:text-[#8f2d1f]">
+                              {art.title}
+                            </h3>
+                            <p className={`font-body text-[#3b3126] mt-1.5 line-clamp-3 ${largeText ? "text-base" : "text-sm"}`}>
+                              {art.summary}
+                            </p>
+                          </div>
+
+                          <div className="mt-3 pt-2 border-t border-[#2b231a]/20 flex items-center justify-between text-xs">
+                            <span className="font-condensed uppercase tracking-wider font-bold text-[#8f2d1f]">
+                              Read Clipping →
+                            </span>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onToggleSave(art);
+                              }}
+                              className="font-stamp text-[11px] text-[#4b4033] hover:text-[#1b1611] flex items-center gap-1 cursor-pointer"
+                            >
+                              <Bookmark
+                                className="w-3.5 h-3.5"
+                                fill={savedIds.has(art.id) ? "currentColor" : "none"}
+                              />
+                              {savedIds.has(art.id) ? "Saved" : "Save"}
+                            </button>
+                          </div>
+                        </article>
+                      ))}
+                    </div>
+                  </section>
+                </>
+              )}
+            </>
+          )}
+
+          {/* ================= TAB 2: ALL BEATS BY SECTION ================= */}
+          {activeTab === "sections" && (
+            <section className="mt-5 space-y-8">
+              {(topicFilter === "all" ? edition.selectedTopics : [topicFilter]).map((topicId) => {
+                const meta = TOPIC_MAP[topicId];
+                const group = filteredArticles.filter((a) => a.topic === topicId);
+                if (group.length === 0) return null;
+                return (
+                  <div key={topicId} className="ink-box p-4 sm:p-5 bg-[#f4ecda]/75">
+                    <div className="flex flex-wrap items-baseline justify-between border-b-2 border-[#2b231a] pb-2 mb-4 gap-2">
+                      <div>
+                        <span className="font-ticker text-xs uppercase text-[#8f2d1f]">
+                          {meta.stampCode} · {meta.deskName}
+                        </span>
+                        <h2 className="font-masthead text-3xl font-black text-[#1b1611]">
+                          {meta.label}
+                        </h2>
+                      </div>
+                      <span className="font-stamp text-xs text-[#5c4d3b]">
+                        {group.length} LIVE DISPATCHES
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                      {group.map((art) => (
+                        <article
+                          key={art.id}
+                          onClick={() => onSelectArticle(art)}
+                          className="group cursor-pointer border border-[#2b231a]/40 bg-[#efe7d6] p-3 flex flex-col justify-between hover:border-[#1b1611]"
+                        >
+                          <div>
+                            <NewsImage
+                              src={art.image}
+                              alt={art.title}
+                              topic={art.topic}
+                              fullColor={fullColorPhotos}
+                              className="w-full h-36 mb-2.5"
+                            />
+                            <div className="font-ticker text-[10px] text-[#5c4d3b] uppercase">
+                              {art.source} · {formatTimeAgo(art.publishedAt)}
+                            </div>
+                            <h3 className="font-masthead font-bold text-base text-[#1b1611] leading-snug mt-1 group-hover:text-[#8f2d1f]">
+                              {art.title}
+                            </h3>
+                            <p className="font-body text-sm text-[#3f3529] line-clamp-3 mt-1">
+                              {art.summary}
+                            </p>
+                          </div>
+                          <span className="font-condensed text-xs uppercase font-bold text-[#8f2d1f] mt-2 inline-block">
+                            Read Clipping →
+                          </span>
+                        </article>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })}
+            </section>
+          )}
+
+          {/* ================= TAB 3: MARKETS & EXCHANGE ================= */}
+          {activeTab === "markets" && (
+            <section className="mt-5 space-y-6">
+              <div className="ink-box p-4 sm:p-6 bg-[#f5efe1]/80">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-[#2b231a] pb-3">
+                  <div>
+                    <span className="font-stamp text-xs text-[#8f2d1f] uppercase">
+                      REAL-TIME FINANCIAL TICKER
+                    </span>
+                    <h2 className="font-masthead text-3xl sm:text-4xl font-black text-[#1b1611]">
+                      Wall Street, Indices &amp; Digital Assets
+                    </h2>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={onRefreshLive}
+                    className="px-3.5 py-1.5 bg-[#1e1812] text-[#f2ead9] font-condensed text-xs uppercase tracking-wider cursor-pointer flex items-center gap-1.5"
+                  >
+                    <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? "animate-spin" : ""}`} />
+                    Update Quotes
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 mt-5">
+                  {edition.markets.map((q) => {
+                    const up = q.changePercent >= 0;
+                    return (
+                      <div
+                        key={q.symbol}
+                        className="border-2 border-[#2b231a] bg-[#efe7d6] p-3.5 shadow-[3px_3px_0_#2b231a]"
+                      >
+                        <div className="flex items-center justify-between text-[10px] font-ticker uppercase text-[#5c4d3b]">
+                          <span>{q.kind}</span>
+                          <span>{q.currency}</span>
+                        </div>
+                        <div className="font-condensed text-2xl font-bold text-[#1b1611] mt-0.5">
+                          {q.symbol}
+                        </div>
+                        <div className="font-body text-xs text-[#4b4033]">{q.name}</div>
+                        <div className="mt-2.5 flex items-baseline justify-between">
+                          <span className="font-ticker text-lg font-bold text-[#1b1611]">
+                            ${formatPrice(q.price)}
+                          </span>
+                          <span
+                            className={`font-ticker text-xs font-bold px-1.5 py-0.5 border ${
+                              up
+                                ? "bg-[#dfeadf] text-[#1f592c] border-[#1f592c]/40"
+                                : "bg-[#f2dedb] text-[#8f2d1f] border-[#8f2d1f]/40"
+                            }`}
+                          >
+                            {up ? "+" : ""}
+                            {q.changePercent.toFixed(2)}%
+                          </span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="ink-box p-4 sm:p-5 bg-[#efe7d6]">
+                <h3 className="font-condensed text-2xl font-bold uppercase text-[#1b1611] border-b border-[#2b231a] pb-2 mb-4">
+                  Financial &amp; Stocks Wire
+                </h3>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {edition.articles
+                    .filter((a) => a.topic === "financial" || a.topic === "stocks")
+                    .concat(edition.articles.slice(0, 6))
+                    .slice(0, 6)
+                    .map((art) => (
+                      <div
+                        key={art.id}
+                        onClick={() => onSelectArticle(art)}
+                        className="group cursor-pointer border border-[#2b231a]/40 p-3 bg-[#f7f1e3] hover:border-[#1b1611]"
+                      >
+                        <div className="font-ticker text-[10px] text-[#8f2d1f] uppercase">
+                          {art.topicLabel} · {art.source} · {formatTimeAgo(art.publishedAt)}
+                        </div>
+                        <h4 className="font-masthead font-bold text-lg text-[#1b1611] mt-1 group-hover:text-[#8f2d1f]">
+                          {art.title}
+                        </h4>
+                        <p className="font-body text-sm text-[#42372b] line-clamp-2 mt-1">
+                          {art.summary}
+                        </p>
+                      </div>
+                    ))}
+                </div>
+              </div>
+            </section>
+          )}
+
+          {/* ================= TAB 4: SAVED CLIPPINGS ================= */}
+          {activeTab === "saved" && (
+            <section className="mt-5 ink-box p-5 sm:p-6 bg-[#f5efe1]/85">
+              <div className="border-b-2 border-[#2b231a] pb-3 mb-4 flex items-center justify-between">
+                <div>
+                  <span className="font-stamp text-xs text-[#8f2d1f] uppercase">
+                    PERSONAL SCRAPBOOK
+                  </span>
+                  <h2 className="font-masthead text-3xl font-black text-[#1b1611]">
+                    Saved Newspaper Clippings ({savedArticles.length})
+                  </h2>
+                </div>
+              </div>
+
+              {savedArticles.length === 0 ? (
+                <div className="py-12 text-center">
+                  <p className="font-body text-lg text-[#4b4033]">
+                    You haven&apos;t clipped any stories yet. Click &ldquo;Save&rdquo; or &ldquo;Clip&rdquo; on any dispatch to keep it in your scrapbook!
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab("front")}
+                    className="mt-4 px-5 py-2 bg-[#1e1812] text-[#f2ead9] font-condensed text-xs uppercase tracking-wider cursor-pointer"
+                  >
+                    Return to Front Page
+                  </button>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {savedArticles.map((art) => (
+                    <article
+                      key={art.id}
+                      onClick={() => onSelectArticle(art)}
+                      className="group cursor-pointer border-2 border-[#2b231a] bg-[#efe7d6] p-3.5 flex flex-col justify-between"
+                    >
+                      <div>
+                        <NewsImage
+                          src={art.image}
+                          alt={art.title}
+                          topic={art.topic}
+                          fullColor={fullColorPhotos}
+                          className="w-full h-36 mb-2.5"
+                        />
+                        <div className="font-ticker text-[10px] uppercase text-[#8f2d1f]">
+                          {art.topicLabel} · {art.source}
+                        </div>
+                        <h3 className="font-masthead font-bold text-lg text-[#1b1611] mt-1 group-hover:text-[#8f2d1f]">
+                          {art.title}
+                        </h3>
+                      </div>
+                      <div className="mt-3 pt-2 border-t border-[#2b231a]/25 flex justify-between items-center">
+                        <span className="font-condensed text-xs uppercase font-bold text-[#8f2d1f]">
+                          Read →
+                        </span>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onToggleSave(art);
+                          }}
+                          className="font-stamp text-xs text-[#5c4d3b] hover:text-[#8f2d1f] cursor-pointer"
+                        >
+                          Remove
+                        </button>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              )}
+            </section>
+          )}
+
+          {/* ================= BOTTOM BROADSHEET STRIP (Trivia, Colophon & Print/Subscribe) ================= */}
+          <section className="ink-box mt-6 p-4 sm:p-5 bg-[#ebe1cb]/85">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+              {/* Left: Press Room Trivia */}
+              <div className="lg:col-span-4 border-b lg:border-b-0 lg:border-r border-[#2b231a]/30 pb-4 lg:pb-0 lg:pr-4">
+                <div className="bg-[#1e1812] text-[#f2ead9] px-3 py-1.5 font-condensed text-sm uppercase tracking-wider inline-flex items-center gap-1.5">
+                  <Sparkles className="w-3.5 h-3.5 text-[#d6b376]" /> Daily Press Trivia
+                </div>
+                <p className="font-body font-semibold text-sm text-[#1b1611] mt-2.5 leading-snug">
+                  {trivia.q}
+                </p>
+                <div className="space-y-1.5 mt-2.5">
+                  {trivia.options.map((opt, idx) => {
+                    const chosen = triviaChoice === idx;
+                    const correct = idx === trivia.answer;
+                    return (
+                      <button
+                        key={opt}
+                        type="button"
+                        onClick={() => setTriviaChoice(idx)}
+                        className={`w-full text-left px-2.5 py-1.5 text-xs font-body border cursor-pointer transition-colors ${
+                          triviaChoice === null
+                            ? "bg-[#f7f1e3] border-[#2b231a]/45 hover:bg-[#e1d4b7]"
+                            : correct
+                              ? "bg-[#d6e8d7] border-[#245c2d] font-bold text-[#143d1b]"
+                              : chosen
+                                ? "bg-[#f2d6d2] border-[#8f2d1f] text-[#6d1e13]"
+                                : "bg-[#f7f1e3]/60 border-[#2b231a]/25 text-[#5c4d3b]"
+                        }`}
+                      >
+                        {opt}
+                      </button>
+                    );
+                  })}
+                </div>
+                {triviaChoice !== null && (
+                  <p className="font-stamp text-[11px] text-[#4b4033] mt-2">{trivia.fact}</p>
+                )}
+              </div>
+
+              {/* Center: Colophon & Live Sources */}
+              <div className="lg:col-span-4 border-b lg:border-b-0 lg:border-r border-[#2b231a]/30 pb-4 lg:pb-0 lg:px-4">
+                <h3 className="font-condensed text-xl uppercase font-bold tracking-wide text-[#1b1611]">
+                  ✦ LIVE EDITION COLOPHON
+                </h3>
+                <p className="font-body text-xs sm:text-sm text-[#3d3326] mt-2 leading-relaxed">
+                  <strong>HeroREAD</strong> assembles real-time RSS &amp; open dispatches from The
+                  Guardian, BBC, CNBC, GameSpot, Rock Paper Shotgun, Nintendo Life, MIT AI,
+                  CoinDesk, Spaceflight News, Yahoo Finance, CoinGecko, Open-Meteo &amp; Wikipedia.
+                </p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => window.print()}
+                    className="no-print px-3 py-1.5 bg-[#1e1812] hover:bg-[#8f2d1f] text-[#f2ead9] font-condensed text-xs uppercase tracking-wider cursor-pointer"
+                  >
+                    Print / Save PDF
+                  </button>
+                  <button
+                    type="button"
+                    onClick={onReprint}
+                    className="no-print px-3 py-1.5 border border-[#1b1611] bg-[#f7f1e3] hover:bg-[#e1d4b7] text-[#1b1611] font-condensed text-xs uppercase tracking-wider cursor-pointer"
+                  >
+                    Select New Topics
+                  </button>
+                </div>
+              </div>
+
+              {/* Right: Vintage Morning Alert Sign-Up / Press Note */}
+              <div className="lg:col-span-4 no-print">
+                <div className="font-condensed text-sm uppercase tracking-wider font-bold text-[#1b1611] mb-1.5">
+                  MORNING EDITION DISPATCH LOG
+                </div>
+                <form onSubmit={handleSubscribe} className="space-y-2">
+                  <input
+                    type="email"
+                    value={subscriberEmail}
+                    onChange={(e) => setSubscriberEmail(e.target.value)}
+                    placeholder="Reader Email (for bookmark sync)"
+                    className="w-full px-3 py-1.5 bg-[#8a7962] text-[#f7f1e3] placeholder:text-[#e6dac0]/80 font-body text-sm border border-[#1b1611] focus:outline-none"
+                  />
+                  <button
+                    type="submit"
+                    className="w-full py-2 bg-[#1e1812] hover:bg-[#8f2d1f] text-[#f2ead9] font-condensed text-sm uppercase tracking-[0.2em] font-bold cursor-pointer transition-colors"
+                  >
+                    ★ LOG SUBSCRIPTION ★
+                  </button>
+                </form>
+                {subscribedMsg && (
+                  <p className="font-stamp text-xs text-[#245c2d] mt-2">
+                    ✓ Registered in today&apos;s HeroREAD press ledger!
+                  </p>
+                )}
+              </div>
+            </div>
+          </section>
+
+          {/* Bottom Legal / Copyright Bar */}
+          <footer className="mt-4 pt-3 border-t border-[#2b231a]/40 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs font-body text-[#4b4033]">
+            <div>
+              © {new Date().getFullYear()} <strong>HeroREAD</strong> Broadsheet ·{" "}
+              <button
+                type="button"
+                onClick={() => setActiveTab("front")}
+                className="underline cursor-pointer hover:text-[#1b1611]"
+              >
+                FRONT
+              </button>
+              {" · "}
+              <button
+                type="button"
+                onClick={() => setActiveTab("sections")}
+                className="underline cursor-pointer hover:text-[#1b1611]"
+              >
+                BEATS
+              </button>
+              {" · "}
+              <button
+                type="button"
+                onClick={() => setActiveTab("markets")}
+                className="underline cursor-pointer hover:text-[#1b1611]"
+              >
+                MARKETS
+              </button>
+              {" · "}
+              <button
+                type="button"
+                onClick={onReprint}
+                className="underline cursor-pointer hover:text-[#1b1611]"
+              >
+                REPRINT
+              </button>
+            </div>
+            <div className="font-stamp text-[11px]">
+              LAST PRESSED: {new Date(edition.generatedAt).toLocaleTimeString()}
+            </div>
+          </footer>
+        </main>
+      </div>
+    </div>
+  );
+}

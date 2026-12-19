@@ -1,0 +1,241 @@
+"use client";
+
+import React, { useCallback, useEffect, useState } from "react";
+import { ArticleModal } from "@/components/ArticleModal";
+import { NewspaperView } from "@/components/NewspaperView";
+import { NewsstandSelector } from "@/components/NewsstandSelector";
+import { PrintingPressAnimation } from "@/components/PrintingPressAnimation";
+import { EditionData, NewsArticle, TopicId } from "@/types/news";
+
+type AppPhase = "newsstand" | "printing" | "newspaper";
+
+const SAVED_STORAGE_KEY = "heroread_saved_clippings_v1";
+
+export default function HomePage() {
+  const [phase, setPhase] = useState<AppPhase>("newsstand");
+  const [selectedTopics, setSelectedTopics] = useState<TopicId[]>([
+    "tech",
+    "ai",
+    "games",
+    "stocks",
+  ]);
+  const [selectedCity, setSelectedCity] = useState<string>("new-york");
+  const [fullColorPhotos, setFullColorPhotos] = useState<boolean>(false);
+  const [largeText, setLargeText] = useState<boolean>(false);
+  const [soundEnabled, setSoundEnabled] = useState<boolean>(true);
+
+  const [edition, setEdition] = useState<EditionData | null>(null);
+  const [fetchError, setFetchError] = useState<string | null>(null);
+  const [refreshing, setRefreshing] = useState<boolean>(false);
+  const [activeArticle, setActiveArticle] = useState<NewsArticle | null>(null);
+  const [savedArticles, setSavedArticles] = useState<NewsArticle[]>([]);
+  const [initialTab, setInitialTab] = useState<"front" | "sections" | "markets" | "saved">("front");
+
+  // Load saved clippings from localStorage asynchronously after hydration
+  useEffect(() => {
+    let active = true;
+    Promise.resolve().then(() => {
+      if (!active) return;
+      try {
+        const raw = localStorage.getItem(SAVED_STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw) as NewsArticle[];
+          if (Array.isArray(parsed)) setSavedArticles(parsed);
+        }
+      } catch {
+        // Ignore storage errors
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const persistSaved = (next: NewsArticle[]) => {
+    setSavedArticles(next);
+    try {
+      localStorage.setItem(SAVED_STORAGE_KEY, JSON.stringify(next));
+    } catch {
+      // Ignore quota errors
+    }
+  };
+
+  const handleToggleSave = (article: NewsArticle) => {
+    const exists = savedArticles.some((a) => a.id === article.id);
+    if (exists) {
+      persistSaved(savedArticles.filter((a) => a.id !== article.id));
+    } else {
+      persistSaved([article, ...savedArticles]);
+    }
+  };
+
+  const handleToggleTopic = (id: TopicId) => {
+    setSelectedTopics((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
+  };
+
+  const fetchEdition = useCallback(async (topics: TopicId[], city: string) => {
+    const query = encodeURIComponent(topics.join(","));
+    const res = await fetch(`/api/news?topics=${query}&city=${encodeURIComponent(city)}`);
+    if (!res.ok) {
+      throw new Error(`Press wire returned ${res.status}`);
+    }
+    return (await res.json()) as EditionData;
+  }, []);
+
+  const handleStartPrint = async () => {
+    if (selectedTopics.length === 0) return;
+    setFetchError(null);
+    setEdition(null);
+    setInitialTab("front");
+    setPhase("printing");
+
+    try {
+      const data = await fetchEdition(selectedTopics, selectedCity);
+      setEdition(data);
+    } catch (err) {
+      setFetchError(err instanceof Error ? err.message : "Failed to pull live news wire");
+      setPhase("newsstand");
+    }
+  };
+
+  const handleRefreshLive = async () => {
+    if (refreshing) return;
+    setRefreshing(true);
+    try {
+      const data = await fetchEdition(selectedTopics, selectedCity);
+      setEdition(data);
+    } catch {
+      // Keep existing edition on transient error
+    } finally {
+      setRefreshing(false);
+    }
+  };
+
+  const handleChangeCity = async (cityId: string) => {
+    setSelectedCity(cityId);
+    if (phase === "newspaper" && edition) {
+      try {
+        const res = await fetch(`/api/ticker?city=${encodeURIComponent(cityId)}`);
+        if (res.ok) {
+          const data = (await res.json()) as {
+            weather: EditionData["weather"];
+            markets: EditionData["markets"];
+          };
+          setEdition((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  weather: data.weather,
+                  markets: data.markets.length > 0 ? data.markets : prev.markets,
+                }
+              : prev
+          );
+        }
+      } catch {
+        // Ignore weather switch error
+      }
+    }
+  };
+
+  const handleOpenSavedFromNewsstand = () => {
+    setInitialTab("saved");
+    setEdition({
+      articles: savedArticles,
+      markets: [],
+      weather: {
+        city: "Archive",
+        temperatureC: 20,
+        temperatureF: 68,
+        condition: "Saved Clippings",
+        windKmh: 0,
+        code: 0,
+      },
+      history: [],
+      selectedTopics: ["tech"],
+      generatedAt: new Date().toISOString(),
+      editionNumber: "SCRAPBOOK ARCHIVE",
+    });
+    setPhase("newspaper");
+  };
+
+  return (
+    <>
+      {fetchError && phase === "newsstand" && (
+        <div className="fixed top-4 left-1/2 -translate-x-1/2 z-50 bg-[#8f2d1f] text-[#f5efe1] px-5 py-2.5 border-2 border-[#1b1611] shadow-lg font-condensed text-sm tracking-wider uppercase">
+          Press Wire Error: {fetchError} — Please try again.
+        </div>
+      )}
+
+      {phase === "newsstand" && (
+        <NewsstandSelector
+          selectedTopics={selectedTopics}
+          onToggleTopic={handleToggleTopic}
+          onSelectPreset={setSelectedTopics}
+          onPrint={handleStartPrint}
+          selectedCity={selectedCity}
+          onChangeCity={handleChangeCity}
+          fullColorPhotos={fullColorPhotos}
+          onTogglePhotoMode={() => setFullColorPhotos((v) => !v)}
+          soundEnabled={soundEnabled}
+          onToggleSound={() => setSoundEnabled((v) => !v)}
+          savedCount={savedArticles.length}
+          onOpenSavedShortcut={handleOpenSavedFromNewsstand}
+        />
+      )}
+
+      {phase === "printing" && (
+        <PrintingPressAnimation
+          selectedTopics={selectedTopics}
+          dataReady={Boolean(edition)}
+          soundEnabled={soundEnabled}
+          onComplete={() => {
+            setPhase("newspaper");
+            if (edition && edition.markets.length === 0) {
+              fetch(`/api/ticker?city=${encodeURIComponent(selectedCity)}`)
+                .then((r) => (r.ok ? r.json() : null))
+                .then((data) => {
+                  if (data?.markets?.length) {
+                    setEdition((prev) => (prev ? { ...prev, markets: data.markets, weather: data.weather ?? prev.weather } : prev));
+                  }
+                })
+                .catch(() => {});
+            }
+          }}
+        />
+      )}
+
+      {phase === "newspaper" && edition && (
+        <NewspaperView
+          edition={edition}
+          onSelectArticle={setActiveArticle}
+          onReprint={() => setPhase("newsstand")}
+          onRefreshLive={handleRefreshLive}
+          refreshing={refreshing}
+          selectedCity={selectedCity}
+          onChangeCity={handleChangeCity}
+          fullColorPhotos={fullColorPhotos}
+          onTogglePhotoMode={() => setFullColorPhotos((v) => !v)}
+          largeText={largeText}
+          onToggleLargeText={() => setLargeText((v) => !v)}
+          savedArticles={savedArticles}
+          onToggleSave={handleToggleSave}
+          initialTab={initialTab}
+        />
+      )}
+
+      {activeArticle && (
+        <ArticleModal
+          key={activeArticle.id}
+          article={activeArticle}
+          onClose={() => setActiveArticle(null)}
+          isSaved={savedArticles.some((a) => a.id === activeArticle.id)}
+          onToggleSave={handleToggleSave}
+          fullColorPhotos={fullColorPhotos}
+          largeText={largeText}
+        />
+      )}
+    </>
+  );
+}
