@@ -136,8 +136,37 @@ function buildBullets(summary: string, tldr: string): string[] {
   return bullets;
 }
 
+function buildWhyItMatters(
+  signal: ArticleSignal,
+  topic: TopicId,
+  metrics: string[],
+  entities: string[]
+): string {
+  const ent = entities[0] ? `involving ${entities[0]}` : "";
+  const stat = metrics[0] ? ` (${metrics[0]})` : "";
+  if (signal === "MARKET MOVER") {
+    return `Market impact${stat}: watch how this moves prices, valuations, or sentiment ${ent}.`.trim();
+  }
+  if (signal === "LAUNCH") {
+    return `New release ${ent}${stat} — signals where product & user attention is shifting today.`.trim();
+  }
+  if (signal === "RESEARCH") {
+    return `Fresh breakthrough ${ent}${stat} — highlights next-wave capabilities & discoveries.`.trim();
+  }
+  if (signal === "BREAKING") {
+    return `Developing story ${ent}${stat} — unfolding right now on the live wire.`.trim();
+  }
+  if (topic === "viral") {
+    return `High community traction ${ent}${stat} — one of today's most-shared topics online.`.trim();
+  }
+  return `Key update ${ent}${stat} — worth knowing to stay current on ${TOPIC_MAP[topic]?.label ?? "this beat"}.`.trim();
+}
+
 export function enrichArticleIntelligence(
-  raw: Omit<NewsArticle, "tldr" | "bullets" | "signal" | "sentiment" | "metrics" | "entities">
+  raw: Omit<
+    NewsArticle,
+    "tldr" | "whyItMatters" | "bullets" | "signal" | "sentiment" | "metrics" | "entities"
+  >
 ): NewsArticle {
   const tldr = buildTldr(raw.title, raw.summary);
   const bullets = buildBullets(raw.summary, tldr);
@@ -145,10 +174,12 @@ export function enrichArticleIntelligence(
   const sentiment = classifySentiment(raw.title, raw.summary);
   const metrics = extractMetrics(raw.title, raw.summary);
   const entities = extractEntities(raw.title, raw.summary);
+  const whyItMatters = buildWhyItMatters(signal, raw.topic, metrics, entities);
 
   return {
     ...raw,
     tldr,
+    whyItMatters,
     bullets,
     signal,
     sentiment,

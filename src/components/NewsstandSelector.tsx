@@ -6,6 +6,7 @@ import {
   Check,
   Cpu,
   Film,
+  Flame,
   Gamepad2,
   Globe2,
   Landmark,
@@ -50,6 +51,7 @@ const TOPIC_ICONS: Record<TopicId, React.ReactNode> = {
   world: <Globe2 className="w-5 h-5" />,
   science: <Rocket className="w-5 h-5" />,
   culture: <Film className="w-5 h-5" />,
+  viral: <Flame className="w-5 h-5" />,
 };
 
 function getGreeting(): string {

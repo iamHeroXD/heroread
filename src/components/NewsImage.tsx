@@ -21,6 +21,7 @@ const TOPIC_GLYPHS: Record<TopicId, { label: string; symbol: string }> = {
   world: { label: "DISPATCH", symbol: "✦" },
   science: { label: "COSMOS", symbol: "☄" },
   culture: { label: "MARQUEE", symbol: "❖" },
+  viral: { label: "VIRAL PULSE", symbol: "✸" },
 };
 
 export function NewsImage({

@@ -1,7 +1,7 @@
 import { XMLParser } from "fast-xml-parser";
 import { enrichArticleIntelligence } from "@/lib/analyzer";
 import { FeedSource, TOPIC_MAP, TOPIC_SOURCES } from "@/lib/topics";
-import { NewsArticle, TopicId } from "@/types/news";
+import { NewsArticle, TopicId, ViralPost } from "@/types/news";
 
 const xmlParser = new XMLParser({
   ignoreAttributes: false,
@@ -255,6 +255,254 @@ async function fetchSpaceflightSource(source: FeedSource, topic: TopicId): Promi
   }
 }
 
+async function fetchHnSource(source: FeedSource, topic: TopicId): Promise<NewsArticle[]> {
+  try {
+    const res = await fetch(source.url, {
+      headers: { "User-Agent": "HeroNews-Broadsheet/1.0" },
+      next: { revalidate: 180 },
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!res.ok) return [];
+    const data = (await res.json()) as {
+      hits?: Array<{
+        objectID: string;
+        title?: string;
+        url?: string;
+        author?: string;
+        points?: number;
+        num_comments?: number;
+        created_at?: string;
+      }>;
+    };
+    const meta = TOPIC_MAP[topic];
+    return (data.hits ?? [])
+      .filter((h) => h.title && (h.url || h.objectID))
+      .slice(0, 8)
+      .map((h) => {
+        const url = h.url || `https://news.ycombinator.com/item?id=${h.objectID}`;
+        const pts = h.points ?? 0;
+        const comments = h.num_comments ?? 0;
+        const title = cleanText(h.title, 180);
+        return enrichArticleIntelligence({
+          id: makeId(topic, url, title),
+          title,
+          summary: `Trending on Hacker News with ${pts} points and ${comments} community comments. Submitted by ${h.author ?? "contributor"}.`,
+          url,
+          image: null,
+          source: "Hacker News",
+          platform: "Hacker News",
+          engagement: `▲ ${pts} pts · ${comments} replies`,
+          author: h.author,
+          publishedAt: h.created_at || new Date().toISOString(),
+          topic,
+          topicLabel: meta.label,
+          deskName: meta.deskName,
+          readTimeMin: 3,
+        });
+      });
+  } catch {
+    return [];
+  }
+}
+
+async function fetchDevtoSource(source: FeedSource, topic: TopicId): Promise<NewsArticle[]> {
+  try {
+    const res = await fetch(source.url, {
+      headers: { "User-Agent": "HeroNews-Broadsheet/1.0" },
+      next: { revalidate: 300 },
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!res.ok) return [];
+    const items = (await res.json()) as Array<{
+      id: number;
+      title: string;
+      description?: string;
+      url: string;
+      cover_image?: string | null;
+      social_image?: string | null;
+      public_reactions_count?: number;
+      published_at?: string;
+      user?: { name?: string };
+    }>;
+    const meta = TOPIC_MAP[topic];
+    return (Array.isArray(items) ? items : []).slice(0, 6).map((item) =>
+      enrichArticleIntelligence({
+        id: makeId(topic, item.url, item.title),
+        title: cleanText(item.title, 180),
+        summary: cleanText(item.description, 300) || "Top trending developer post today on Dev.to.",
+        url: item.url,
+        image: normalizeImageUrl(item.cover_image || item.social_image),
+        source: "Dev.to",
+        platform: "Dev.to",
+        engagement: `♥ ${item.public_reactions_count ?? 0} reactions`,
+        author: item.user?.name,
+        publishedAt: item.published_at || new Date().toISOString(),
+        topic,
+        topicLabel: meta.label,
+        deskName: meta.deskName,
+        readTimeMin: 4,
+      })
+    );
+  } catch {
+    return [];
+  }
+}
+
+async function fetchHuggingFaceSource(source: FeedSource, topic: TopicId): Promise<NewsArticle[]> {
+  try {
+    const res = await fetch(source.url, {
+      headers: { "User-Agent": "HeroNews-Broadsheet/1.0" },
+      next: { revalidate: 600 },
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!res.ok) return [];
+    const list = (await res.json()) as Array<{
+      title?: string;
+      thumbnail?: string;
+      publishedAt?: string;
+      paper?: { id?: string; title?: string; summary?: string; upvotes?: number };
+    }>;
+    const meta = TOPIC_MAP[topic];
+    return (Array.isArray(list) ? list : [])
+      .filter((item) => item.paper?.id && (item.title || item.paper?.title))
+      .slice(0, 6)
+      .map((item) => {
+        const paperId = item.paper?.id ?? "";
+        const url = `https://huggingface.co/papers/${paperId}`;
+        const title = cleanText(item.title || item.paper?.title, 180);
+        const upvotes = item.paper?.upvotes ?? 0;
+        return enrichArticleIntelligence({
+          id: makeId(topic, url, title),
+          title,
+          summary: cleanText(item.paper?.summary, 320),
+          url,
+          image: normalizeImageUrl(item.thumbnail),
+          source: "HuggingFace AI",
+          platform: "HuggingFace AI",
+          engagement: `▲ ${upvotes} paper upvotes`,
+          publishedAt: item.publishedAt || new Date().toISOString(),
+          topic,
+          topicLabel: meta.label,
+          deskName: meta.deskName,
+          readTimeMin: 5,
+        });
+      });
+  } catch {
+    return [];
+  }
+}
+
+async function fetchBlueskySource(source: FeedSource, topic: TopicId): Promise<NewsArticle[]> {
+  try {
+    const res = await fetch(source.url, {
+      headers: { "User-Agent": "HeroNews-Broadsheet/1.0" },
+      next: { revalidate: 180 },
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!res.ok) return [];
+    const data = (await res.json()) as {
+      feed?: Array<{
+        post?: {
+          uri?: string;
+          author?: { handle?: string; displayName?: string };
+          record?: { text?: string; createdAt?: string };
+          likeCount?: number;
+          repostCount?: number;
+          embed?: {
+            images?: Array<{ thumb?: string; fullsize?: string }>;
+            external?: { thumb?: string; title?: string };
+          };
+        };
+      }>;
+    };
+    const meta = TOPIC_MAP[topic];
+    const items: NewsArticle[] = [];
+    for (const entry of data.feed ?? []) {
+      const p = entry.post;
+      const text = cleanText(p?.record?.text, 280);
+      if (!p?.uri || !p.author?.handle || text.length < 36) continue;
+      const rkey = p.uri.split("/").pop() ?? "";
+      const url = `https://bsky.app/profile/${p.author.handle}/post/${rkey}`;
+      const headline = cleanText(p.embed?.external?.title || text, 115);
+      const thumb =
+        p.embed?.images?.[0]?.fullsize ||
+        p.embed?.images?.[0]?.thumb ||
+        p.embed?.external?.thumb ||
+        null;
+      const likes = p.likeCount ?? 0;
+      const reposts = p.repostCount ?? 0;
+      items.push(
+        enrichArticleIntelligence({
+          id: makeId(topic, url, headline),
+          title: headline,
+          summary: text,
+          url,
+          image: normalizeImageUrl(thumb),
+          source: `@${p.author.handle}`,
+          platform: "Bluesky",
+          engagement: `♥ ${likes.toLocaleString()} · ↻ ${reposts.toLocaleString()}`,
+          author: p.author.displayName || p.author.handle,
+          publishedAt: p.record?.createdAt || new Date().toISOString(),
+          topic,
+          topicLabel: meta.label,
+          deskName: meta.deskName,
+          readTimeMin: 1,
+        })
+      );
+      if (items.length >= 6) break;
+    }
+    return items;
+  } catch {
+    return [];
+  }
+}
+
+async function fetchSourceDispatch(source: FeedSource, topic: TopicId): Promise<NewsArticle[]> {
+  switch (source.type) {
+    case "spaceflight":
+      return fetchSpaceflightSource(source, topic);
+    case "hn":
+      return fetchHnSource(source, topic);
+    case "devto":
+      return fetchDevtoSource(source, topic);
+    case "hf":
+      return fetchHuggingFaceSource(source, topic);
+    case "bluesky":
+      return fetchBlueskySource(source, topic);
+    default:
+      return fetchRssSource(source, topic);
+  }
+}
+
+export async function fetchViralPulse(): Promise<ViralPost[]> {
+  const [bsky, hn, hf, devto] = await Promise.all([
+    fetchBlueskySource(TOPIC_SOURCES.viral[0], "viral"),
+    fetchHnSource(TOPIC_SOURCES.viral[1], "viral"),
+    fetchHuggingFaceSource(TOPIC_SOURCES.viral[3], "viral"),
+    fetchDevtoSource(TOPIC_SOURCES.viral[2], "viral"),
+  ]);
+
+  const interleaved: NewsArticle[] = [];
+  const pools = [bsky, hn, hf, devto];
+  for (let i = 0; i < 3; i++) {
+    for (const pool of pools) {
+      if (pool[i]) interleaved.push(pool[i]);
+    }
+  }
+
+  return interleaved.slice(0, 8).map((art) => ({
+    id: art.id,
+    platform: (art.platform as ViralPost["platform"]) ?? "Hacker News",
+    author: art.author || art.source,
+    headline: art.title,
+    snippet: art.tldr,
+    url: art.url,
+    image: art.image,
+    engagement: art.engagement || "Trending Today",
+    publishedAt: art.publishedAt,
+  }));
+}
+
 async function enrichMissingOgImage(article: NewsArticle): Promise<NewsArticle> {
   if (article.image) return article;
   try {
@@ -283,9 +531,7 @@ export async function fetchNewsForTopics(topics: TopicId[]): Promise<NewsArticle
     activeTopics.map(async (topic) => {
       const sources = TOPIC_SOURCES[topic];
       const settled = await Promise.all(
-        sources.map((src) =>
-          src.type === "spaceflight" ? fetchSpaceflightSource(src, topic) : fetchRssSource(src, topic)
-        )
+        sources.map((src) => fetchSourceDispatch(src, topic))
       );
       const merged = settled.flat().sort(
         (a, b) => new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime()

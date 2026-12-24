@@ -7,7 +7,8 @@ export type TopicId =
   | "stocks"
   | "world"
   | "science"
-  | "culture";
+  | "culture"
+  | "viral";
 
 export interface TopicMeta {
   id: TopicId;
@@ -33,6 +34,7 @@ export interface NewsArticle {
   title: string;
   summary: string;
   tldr: string;
+  whyItMatters: string;
   bullets: string[];
   signal: ArticleSignal;
   sentiment: ArticleSentiment;
@@ -41,6 +43,8 @@ export interface NewsArticle {
   url: string;
   image: string | null;
   source: string;
+  platform?: string;
+  engagement?: string;
   author?: string;
   publishedAt: string;
   topic: TopicId;
@@ -111,8 +115,21 @@ export interface EditionInsights {
   skimReadMinutes: number;
 }
 
+export interface ViralPost {
+  id: string;
+  platform: "Bluesky" | "Hacker News" | "Dev.to" | "HuggingFace AI";
+  author: string;
+  headline: string;
+  snippet: string;
+  url: string;
+  image: string | null;
+  engagement: string;
+  publishedAt: string;
+}
+
 export interface EditionData {
   articles: NewsArticle[];
+  viralPulse: ViralPost[];
   insights: EditionInsights;
   markets: MarketQuote[];
   weather: WeatherInfo;

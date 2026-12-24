@@ -23,6 +23,7 @@ import { ExecutiveBrief } from "@/components/ExecutiveBrief";
 import { HeroCrest } from "@/components/HeroCrest";
 import { NewsImage } from "@/components/NewsImage";
 import { Sparkline } from "@/components/Sparkline";
+import { ViralPulseStrip } from "@/components/ViralPulseStrip";
 import { TOPIC_MAP, WEATHER_CITIES } from "@/lib/topics";
 import { ArticleSignal, EditionData, NewsArticle, TopicId } from "@/types/news";
 
@@ -592,6 +593,11 @@ export function NewspaperView({
             />
           )}
 
+          {/* ================= VIRAL ACROSS PLATFORMS TODAY ================= */}
+          {activeTab === "front" && edition.viralPulse && edition.viralPulse.length > 0 && (
+            <ViralPulseStrip posts={edition.viralPulse} />
+          )}
+
           {/* ================= FILTER & SEARCH BAR ================= */}
           {(activeTab === "front" || activeTab === "sections") && (
             <section className="no-print py-3 mt-2 border-b border-[#2b231a]/30 flex flex-col md:flex-row md:items-center justify-between gap-2.5">
@@ -725,12 +731,18 @@ export function NewspaperView({
                             </div>
 
                             {skimMode ? (
-                              <div className="mt-3 border-2 border-[#1b1611] bg-[#efe7d6] p-3">
-                                <div className="font-condensed text-[11px] uppercase tracking-[0.16em] font-bold text-[#8f2d1f] mb-1">
+                              <div className="mt-3 border-2 border-[#1b1611] bg-[#efe7d6] p-3 space-y-1.5">
+                                <div className="font-condensed text-[11px] uppercase tracking-[0.16em] font-bold text-[#8f2d1f]">
                                   ⚡ INSTANT TAKEAWAY
                                 </div>
                                 <p className={`font-body font-semibold text-[#1b1611] ${bodySizeClass}`}>
                                   {leadArticle.tldr}
+                                </p>
+                                <p className="font-body text-xs text-[#4b4033] pt-1 border-t border-[#2b231a]/20">
+                                  <strong className="uppercase font-condensed tracking-wider text-[#1b1611]">
+                                    Why it matters:
+                                  </strong>{" "}
+                                  {leadArticle.whyItMatters}
                                 </p>
                               </div>
                             ) : (

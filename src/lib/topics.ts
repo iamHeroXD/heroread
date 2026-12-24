@@ -68,6 +68,14 @@ export const TOPICS: TopicMeta[] = [
     tagline: "Cinema, music, television & media",
     stampCode: "SEC-09",
   },
+  {
+    id: "viral",
+    label: "Social & Viral",
+    deskName: "TRENDING PULSE",
+    tagline: "Top buzz from Bluesky, Hacker News & Dev.to",
+    stampCode: "SEC-10",
+    defaultSelected: true,
+  },
 ];
 
 export const TOPIC_MAP: Record<TopicId, TopicMeta> = Object.fromEntries(
@@ -104,24 +112,27 @@ export const EDITION_PRESETS: EditionPreset[] = [
     id: "full-broadsheet",
     label: "The Full Broadsheet",
     description: "Every desk in print",
-    topics: ["tech", "ai", "games", "sports", "financial", "stocks", "world", "science"],
+    topics: ["tech", "ai", "games", "sports", "financial", "stocks", "world", "science", "viral"],
   },
 ];
 
 export interface FeedSource {
   name: string;
   url: string;
-  type: "rss" | "spaceflight";
+  type: "rss" | "spaceflight" | "hn" | "devto" | "hf" | "bluesky";
 }
 
 export const TOPIC_SOURCES: Record<TopicId, FeedSource[]> = {
   tech: [
     { name: "The Guardian", url: "https://www.theguardian.com/uk/technology/rss", type: "rss" },
     { name: "BBC Tech", url: "https://feeds.bbci.co.uk/news/technology/rss.xml", type: "rss" },
+    { name: "Hacker News", url: "https://hn.algolia.com/api/v1/search?tags=front_page&hitsPerPage=10", type: "hn" },
+    { name: "Dev.to Top", url: "https://dev.to/api/articles?top=1&per_page=8", type: "devto" },
   ],
   ai: [
     { name: "Guardian AI", url: "https://www.theguardian.com/technology/artificialintelligenceai/rss", type: "rss" },
     { name: "MIT News AI", url: "https://news.mit.edu/rss/topic/artificial-intelligence2", type: "rss" },
+    { name: "HuggingFace AI", url: "https://huggingface.co/api/daily_papers?limit=8", type: "hf" },
   ],
   games: [
     { name: "GameSpot", url: "https://www.gamespot.com/feeds/news/", type: "rss" },
@@ -153,6 +164,16 @@ export const TOPIC_SOURCES: Record<TopicId, FeedSource[]> = {
   ],
   culture: [
     { name: "BBC Arts", url: "https://feeds.bbci.co.uk/news/entertainment_and_arts/rss.xml", type: "rss" },
+  ],
+  viral: [
+    {
+      name: "Bluesky Hot",
+      url: "https://public.api.bsky.app/xrpc/app.bsky.feed.getFeed?feed=at://did:plc:z72i7hdynmk6r22z27h6tvur/app.bsky.feed.generator/whats-hot&limit=10",
+      type: "bluesky",
+    },
+    { name: "Hacker News", url: "https://hn.algolia.com/api/v1/search?tags=front_page&hitsPerPage=10", type: "hn" },
+    { name: "Dev.to Top", url: "https://dev.to/api/articles?top=1&per_page=8", type: "devto" },
+    { name: "HuggingFace AI", url: "https://huggingface.co/api/daily_papers?limit=6", type: "hf" },
   ],
 };
 

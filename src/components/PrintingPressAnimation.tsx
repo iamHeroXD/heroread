@@ -12,10 +12,10 @@ interface PrintingPressAnimationProps {
 }
 
 const PRESS_STAGES = [
-  { label: "THREADING NEWSPRINT WEB", pct: 24 },
-  { label: "SETTING LEAD TYPE & PLATES", pct: 52 },
-  { label: "INKING ROTARY CYLINDERS", pct: 78 },
-  { label: "PRESSING HERONEWS BROADSHEET", pct: 100 },
+  { label: "THREADING 60LB NEWSPRINT WEB", pct: 22 },
+  { label: "LOCKING LINOTYPE BRASS MATRICES", pct: 50 },
+  { label: "INKING DUPLEX HALFTONE CYLINDERS", pct: 78 },
+  { label: "IMPRESSING HERONEWS BROADSHEET", pct: 100 },
 ];
 
 function GearWheel({ className = "" }: { className?: string }) {
@@ -85,7 +85,6 @@ export function PrintingPressAnimation({
       let tick = 0;
       intervalId = setInterval(() => {
         tick++;
-        // Alternating heavy cylinder thump + crisp carriage clack
         if (tick % 2 === 0) {
           playMechanicalClack(92 + Math.random() * 20, 0.075, 0.035);
         } else {
@@ -118,24 +117,31 @@ export function PrintingPressAnimation({
     }
   }, [minElapsed, dataReady, onComplete]);
 
-  const topicLabels = selectedTopics
-    .map((id) => TOPIC_MAP[id]?.label ?? id)
-    .slice(0, 5)
-    .join(" · ");
-
   const leadHeadline = edition?.articles[0]?.title;
   const stage = PRESS_STAGES[stageIndex];
 
   return (
     <div className="min-h-screen py-6 sm:py-10 px-3 sm:px-6 flex flex-col items-center justify-center">
-      <div className="w-full max-w-[820px] flex flex-col items-center">
-        {/* TOP NEWSPRINT SUPPLY SPOOL */}
-        <div className="w-56 sm:w-72 h-11 bg-gradient-to-b from-[#d8ccb2] via-[#f2ead8] to-[#bfb091] border-2 border-[#2b231a] rounded-full shadow-lg flex items-center justify-between px-4 relative z-0 -mb-3">
-          <div className="w-4 h-4 rounded-full bg-[#3a2d20] border border-[#b8893c]" />
-          <span className="font-stamp text-[10px] tracking-[0.2em] text-[#4b4033] uppercase">
-            NEWSPRINT ROLL · 60LB
-          </span>
-          <div className="w-4 h-4 rounded-full bg-[#3a2d20] border border-[#b8893c]" />
+      <div className="w-full max-w-[840px] flex flex-col items-center">
+        {/* TOP NEWSPRINT SUPPLY SPOOL + PAPER WEB FEED */}
+        <div className="flex flex-col items-center relative z-0 -mb-2">
+          <div className="w-60 sm:w-80 h-11 bg-gradient-to-b from-[#d8ccb2] via-[#f4ecdc] to-[#bfb091] border-2 border-[#2b231a] rounded-full shadow-lg flex items-center justify-between px-4">
+            <div className="w-4 h-4 rounded-full bg-[#3a2d20] border border-[#b8893c]" />
+            <span className="font-stamp text-[10px] tracking-[0.2em] text-[#4b4033] uppercase">
+              NEWSPRINT ROLL · 60LB WEB
+            </span>
+            <div className="w-4 h-4 rounded-full bg-[#3a2d20] border border-[#b8893c]" />
+          </div>
+          {/* Continuous Paper Web traveling into the press */}
+          <div className="w-48 sm:w-64 h-6 bg-[#efe7d6] border-x-2 border-[#2b231a] relative overflow-hidden">
+            <div
+              className="absolute inset-0 opacity-25 animate-ink-feed"
+              style={{
+                backgroundImage:
+                  "repeating-linear-gradient(180deg, #8b7b63 0px, #8b7b63 1px, transparent 1px, transparent 8px)",
+              }}
+            />
+          </div>
         </div>
 
         {/* CAST-IRON & BRASS ROTARY PRINTING PRESS MACHINE */}
@@ -146,10 +152,10 @@ export function PrintingPressAnimation({
               <span className="w-3.5 h-3.5 rounded-full bg-[#d94a38] shadow-[0_0_10px_#d94a38] animate-pulse" />
               <div>
                 <div className="font-condensed text-sm sm:text-base tracking-[0.24em] uppercase text-[#e6c278] font-bold leading-none">
-                  HeroNews MODEL-IV ROTARY PRESS
+                  HeroNews MODEL-IV DUPLEX ROTARY PRESS
                 </div>
                 <div className="font-ticker text-[10px] text-[#a89677] mt-1">
-                  DUPLEX CYLINDER · {stage.label}...
+                  {stage.label}...
                 </div>
               </div>
             </div>
@@ -175,6 +181,25 @@ export function PrintingPressAnimation({
             </div>
           </div>
 
+          {/* Linotype Brass Matrix Keys Lighting Up */}
+          <div className="flex flex-wrap items-center justify-center gap-1.5 mb-3">
+            {selectedTopics.map((id, idx) => {
+              const locked = stageIndex >= 1 || idx <= stageIndex;
+              return (
+                <span
+                  key={id}
+                  className={`px-2 py-0.5 font-ticker text-[10px] uppercase border transition-all duration-300 ${
+                    locked
+                      ? "bg-[#b8893c] text-[#17110c] border-[#f2ead9] font-bold shadow-[0_0_8px_rgba(230,194,120,0.4)]"
+                      : "bg-[#1a130e] text-[#7a6852] border-[#3d3023]"
+                  }`}
+                >
+                  {TOPIC_MAP[id]?.label ?? id}
+                </span>
+              );
+            })}
+          </div>
+
           {/* Mechanical Cylinder & Gear Bay */}
           <div className="bg-[#120d09] border-2 border-[#473828] p-3.5 sm:p-4 rounded-lg relative overflow-hidden">
             <div className="flex items-center justify-between gap-3 sm:gap-5">
@@ -186,25 +211,23 @@ export function PrintingPressAnimation({
 
               {/* Center Impression Cylinder + Reciprocating Ink Carriage */}
               <div className="flex-1 flex flex-col items-center gap-2 min-w-0">
-                {/* Oscillating pneumatic ink pistons */}
                 <div className="flex items-center justify-center gap-6 w-full">
                   <div className="w-3 h-4 bg-[#b8893c] border border-[#0e0a07] rounded-b animate-piston" />
                   <div className="w-3 h-4 bg-[#8f2d1f] border border-[#0e0a07] rounded-b animate-piston" />
                   <div className="w-3 h-4 bg-[#b8893c] border border-[#0e0a07] rounded-b animate-piston" />
                 </div>
 
-                {/* Steel Impression Roller Cylinder */}
-                <div className="w-full h-7 bg-gradient-to-b from-[#6e6254] via-[#d8cfc2] to-[#3d342a] rounded-full border-2 border-[#0e0a07] relative overflow-hidden flex items-center justify-center shadow-inner">
-                  <div className="w-28 h-full bg-gradient-to-r from-[#8f2d1f] via-[#c79545] to-[#8f2d1f] border-x-2 border-[#1b1611] animate-carriage flex items-center justify-center">
+                {/* Steel Impression Roller Cylinder with Ink Sheen */}
+                <div className="w-full h-8 bg-gradient-to-b from-[#6e6254] via-[#d8cfc2] to-[#3d342a] rounded-full border-2 border-[#0e0a07] relative overflow-hidden flex items-center justify-center shadow-inner">
+                  <div className="w-32 h-full bg-gradient-to-r from-[#8f2d1f] via-[#c79545] to-[#8f2d1f] border-x-2 border-[#1b1611] animate-carriage flex items-center justify-center shadow-md">
                     <span className="font-ticker text-[9px] font-bold text-[#f7f1e3] tracking-widest">
-                      TYPE-HEAD
+                      INK &amp; TYPE-HEAD
                     </span>
                   </div>
                 </div>
 
-                <div className="font-ticker text-[11px] text-[#cbb894] uppercase truncate max-w-full">
-                  PLATES: {topicLabels}
-                  {selectedTopics.length > 5 ? ` +${selectedTopics.length - 5}` : ""}
+                <div className="font-ticker text-[10px] text-[#b9a582] uppercase">
+                  DAILY EDITION PRESS · {new Date().toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
                 </div>
               </div>
 
@@ -222,16 +245,14 @@ export function PrintingPressAnimation({
 
         {/* EMERGING HERONEWS BROADSHEET UNROLLING FROM PRESS */}
         <div className="w-[92%] sm:w-[88%] -mt-2.5 relative z-20 animate-paper-unroll">
-          {/* Paper curl shadow at exit slot */}
           <div className="h-4 bg-gradient-to-b from-black/55 to-transparent pointer-events-none" />
 
           <div className="broadsheet-paper px-5 sm:px-9 pb-6 pt-3 border-t-0 shadow-[0_28px_55px_rgba(0,0,0,0.78)] relative overflow-hidden">
-            {/* Subtle moving ink-impression scanline */}
             <div className="pointer-events-none absolute inset-x-0 top-0 h-10 bg-gradient-to-b from-[#2b231a]/10 to-transparent animate-ink-feed" />
 
             <div className="border-b-2 border-[#2b231a] pb-2.5 text-center">
               <div className="font-stamp text-[10px] uppercase tracking-[0.25em] text-[#5c4d3b]">
-                FRESH OFF THE PRESS · CUSTOM EXECUTIVE EDITION
+                FRESH OFF THE PRESS · DAILY LIVE EDITION
               </div>
               <div className="font-masthead text-4xl sm:text-5xl font-black text-[#1b1611] tracking-tight mt-0.5">
                 Hero<span className="italic">News</span>
@@ -239,7 +260,7 @@ export function PrintingPressAnimation({
             </div>
 
             <div className="bg-[#1e1812] text-[#f2ead9] text-[10px] font-ticker uppercase tracking-[0.2em] py-1.5 px-3 mt-2 text-center">
-              ★ 30-SEC BRIEF ★ SPARKLINES ★ LIVE WIRE ★ PHOTO PLATES ★
+              ★ 30-SEC BRIEF ★ BLUESKY &amp; HN VIRAL PULSE ★ SPARKLINES ★ LIVE WIRE ★
             </div>
 
             <div className="grid grid-cols-12 gap-4 mt-4">
@@ -265,7 +286,7 @@ export function PrintingPressAnimation({
 
               <div className="col-span-12 sm:col-span-5 space-y-2.5">
                 <div className="bg-[#1e1812] text-[#e6c278] p-3 font-condensed uppercase text-center tracking-wider text-sm">
-                  ANALYZING {selectedTopics.length} BEATS
+                  DISTILLING {selectedTopics.length} BEATS + VIRAL PULSE
                 </div>
                 <div className="border border-[#2b231a]/55 p-2.5 space-y-1.5 bg-[#f7f1e3]/60">
                   <div className="font-ticker text-[10px] text-[#5c4d3b]">
@@ -276,7 +297,7 @@ export function PrintingPressAnimation({
                 </div>
                 <div className="border border-[#2b231a]/55 p-2.5 space-y-1.5 bg-[#f7f1e3]/60">
                   <div className="font-ticker text-[10px] text-[#5c4d3b]">
-                    {edition ? `${edition.markets.length} SPARKLINES SYNCED` : "SYNCING QUOTES…"}
+                    {edition ? `${edition.viralPulse.length} VIRAL POSTS · ${edition.markets.length} QUOTES` : "SYNCING PLATFORMS…"}
                   </div>
                   <div className="h-2 bg-[#2b231a]/30 w-full" />
                 </div>
@@ -290,7 +311,7 @@ export function PrintingPressAnimation({
           <span className="font-ticker text-xs text-[#d6c6a8]">
             {dataReady
               ? "Edition inked & analyzed — unfolding HeroNews..."
-              : "Pulling headlines, sparklines & key takeaways..."}
+              : "Pulling headlines, Bluesky/HN viral buzz & sparklines..."}
           </span>
           {dataReady && (
             <button

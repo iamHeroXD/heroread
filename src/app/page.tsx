@@ -19,6 +19,7 @@ export default function HomePage() {
     "ai",
     "games",
     "stocks",
+    "viral",
   ]);
   const [selectedCity, setSelectedCity] = useState<string>("new-york");
   const [fullColorPhotos, setFullColorPhotos] = useState<boolean>(false);
@@ -188,6 +189,7 @@ export default function HomePage() {
     setInitialTab("saved");
     setEdition({
       articles: savedArticles,
+      viralPulse: [],
       insights: {
         executiveBullets: [],
         trendingEntities: [],

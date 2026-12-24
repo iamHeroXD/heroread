@@ -159,6 +159,13 @@ export function ArticleModal({
             )}
           </div>
 
+          <div className="mb-2.5 pb-2 border-b border-[#2b231a]/20 font-body text-sm text-[#3d3326]">
+            <span className="font-condensed text-[11px] uppercase tracking-wider font-bold text-[#1b1611] mr-1.5">
+              WHY IT MATTERS:
+            </span>
+            <span>{article.whyItMatters}</span>
+          </div>
+
           <ul className="space-y-1.5 font-body text-sm sm:text-[15px] text-[#1b1611]">
             {(article.bullets.length > 0 ? article.bullets : [article.tldr]).map((b, i) => (
               <li key={i} className="flex items-start gap-2">
