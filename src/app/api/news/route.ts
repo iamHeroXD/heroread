@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { analyzeEdition } from "@/lib/analyzer";
 import { fetchLiveMarkets, fetchLiveWeather, fetchOnThisDay } from "@/lib/extras-fetcher";
+import { fetchGitHubRadar, fetchNewAppsAndTools } from "@/lib/nerd-fetcher";
 import { fetchNewsForTopics, fetchViralPulse } from "@/lib/news-fetcher";
 import { TOPIC_MAP } from "@/lib/topics";
 import { EditionData, TopicId } from "@/types/news";
@@ -16,7 +17,7 @@ function computeEditionNumber(): string {
 
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
-  const rawTopics = searchParams.get("topics") ?? "tech,ai,games,stocks,viral";
+  const rawTopics = searchParams.get("topics") ?? "tech,ai,viral,stocks,games";
   const city = searchParams.get("city") ?? "new-york";
 
   const selectedTopics = rawTopics
@@ -25,21 +26,26 @@ export async function GET(request: NextRequest) {
     .filter((id): id is TopicId => Boolean(TOPIC_MAP[id]));
 
   const finalTopics: TopicId[] =
-    selectedTopics.length > 0 ? selectedTopics : ["tech", "ai", "games", "stocks", "viral"];
+    selectedTopics.length > 0 ? selectedTopics : ["tech", "ai", "viral", "stocks", "games"];
 
-  const [articles, viralPulse, markets, weather, history] = await Promise.all([
-    fetchNewsForTopics(finalTopics),
-    fetchViralPulse(),
-    fetchLiveMarkets(),
-    fetchLiveWeather(city),
-    fetchOnThisDay(),
-  ]);
+  const [articles, viralPulse, githubRepos, newApps, markets, weather, history] =
+    await Promise.all([
+      fetchNewsForTopics(finalTopics),
+      fetchViralPulse(),
+      fetchGitHubRadar(),
+      fetchNewAppsAndTools(),
+      fetchLiveMarkets(),
+      fetchLiveWeather(city),
+      fetchOnThisDay(),
+    ]);
 
   const insights = analyzeEdition(articles, finalTopics);
 
   const payload: EditionData = {
     articles,
     viralPulse,
+    githubRepos,
+    newApps,
     insights,
     markets,
     weather,

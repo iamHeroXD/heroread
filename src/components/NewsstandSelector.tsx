@@ -108,7 +108,7 @@ export function NewsstandSelector({
                   Hero<span className="italic font-bold">News</span>
                 </h1>
                 <p className="font-body italic text-sm sm:text-base text-[#4b4033] mt-1">
-                  Vintage Broadsheet · Instant 30-Second Briefs, Sparklines &amp; Live Wire
+                  The Deep Tech &amp; AI Nerd Broadsheet — Papers, Famous GitHub Repos, New Apps &amp; Social Trends
                 </p>
               </div>
             </div>

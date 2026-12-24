@@ -9,9 +9,11 @@ interface ViralPulseStripProps {
 }
 
 const PLATFORM_STYLES: Record<ViralPost["platform"], string> = {
+  "X / IG Trends": "bg-[#1e1812] text-[#e6c278]",
   Bluesky: "bg-[#1c4b82] text-[#f4f8ff]",
   "Hacker News": "bg-[#9c4215] text-[#fff6ef]",
   "HuggingFace AI": "bg-[#244f3c] text-[#f2faf5]",
+  Mastodon: "bg-[#4d3f91] text-[#f6f4ff]",
   "Dev.to": "bg-[#24201c] text-[#f2ead9]",
 };
 
@@ -33,7 +35,7 @@ export function ViralPulseStrip({ posts }: ViralPulseStripProps) {
               Viral Across Platforms Today
             </h2>
             <p className="font-ticker text-[10px] text-[#5c4d3b] mt-0.5">
-              LIVE SOCIAL &amp; COMMUNITY BUZZ FROM BLUESKY, HACKER NEWS, HUGGINGFACE AI &amp; DEV.TO
+              LIVE SOCIAL &amp; COMMUNITY BUZZ FROM X / INSTAGRAM TRENDS, BLUESKY, MASTODON, HACKER NEWS &amp; HUGGINGFACE AI
             </p>
           </div>
         </div>

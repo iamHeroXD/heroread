@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { ExecutiveBrief } from "@/components/ExecutiveBrief";
 import { HeroCrest } from "@/components/HeroCrest";
+import { NerdRadarSection } from "@/components/NerdRadarSection";
 import { NewsImage } from "@/components/NewsImage";
 import { Sparkline } from "@/components/Sparkline";
 import { ViralPulseStrip } from "@/components/ViralPulseStrip";
@@ -49,10 +50,10 @@ interface NewspaperViewProps {
   onToggleAutoSync: () => void;
   savedArticles: NewsArticle[];
   onToggleSave: (article: NewsArticle) => void;
-  initialTab?: "front" | "sections" | "markets" | "saved";
+  initialTab?: "front" | "sections" | "github" | "markets" | "saved";
 }
 
-type TabId = "front" | "sections" | "markets" | "saved";
+type TabId = "front" | "sections" | "github" | "markets" | "saved";
 
 const SIGNAL_BADGE: Record<ArticleSignal, string> = {
   BREAKING: "bg-[#8f2d1f] text-[#f7f1e3]",
@@ -280,6 +281,7 @@ export function NewspaperView({
           [
             ["front", "Front Page"],
             ["sections", "All Beats"],
+            ["github", "GitHub & Apps"],
             ["markets", "Markets"],
             ["saved", `Saved (${savedArticles.length})`],
           ] as Array<[TabId, string]>
@@ -317,6 +319,7 @@ export function NewspaperView({
             [
               ["front", "FRONT"],
               ["sections", "BEATS"],
+              ["github", "GITHUB"],
               ["markets", "MARKETS"],
               ["saved", `SAVED (${savedArticles.length})`],
             ] as Array<[TabId, string]>
@@ -1222,9 +1225,29 @@ export function NewspaperView({
                       ))}
                     </div>
                   </section>
+
+                  {/* BOX 7: GITHUB FAMOUS & RISING REPOS + NEW APPS */}
+                  <NerdRadarSection
+                    repos={edition.githubRepos ?? []}
+                    apps={edition.newApps ?? []}
+                  />
                 </>
               )}
             </>
+          )}
+
+          {/* ================= TAB: GITHUB RADAR & NEW APPS ================= */}
+          {activeTab === "github" && (
+            <div className="mt-5 space-y-5">
+              <NerdRadarSection
+                repos={edition.githubRepos ?? []}
+                apps={edition.newApps ?? []}
+                expanded
+              />
+              {edition.viralPulse && edition.viralPulse.length > 0 && (
+                <ViralPulseStrip posts={edition.viralPulse} />
+              )}
+            </div>
           )}
 
           {/* ================= TAB 2: ALL BEATS BY SECTION ================= */}

@@ -70,9 +70,9 @@ export const TOPICS: TopicMeta[] = [
   },
   {
     id: "viral",
-    label: "Social & Viral",
-    deskName: "TRENDING PULSE",
-    tagline: "Top buzz from Bluesky, Hacker News & Dev.to",
+    label: "Social, Apps & Trends",
+    deskName: "X · IG · VIRAL PULSE",
+    tagline: "Twitter/X, Instagram, Bluesky, Mastodon & new app trends",
     stampCode: "SEC-10",
     defaultSelected: true,
   },
@@ -91,22 +91,22 @@ export interface EditionPreset {
 
 export const EDITION_PRESETS: EditionPreset[] = [
   {
+    id: "nerd-deep-dive",
+    label: "Nerd & AI Deep Dive",
+    description: "Tech, AI, Social/Apps & Science",
+    topics: ["tech", "ai", "viral", "science"],
+  },
+  {
     id: "morning-mix",
     label: "Morning Front Mix",
     description: "Tech, AI, Stocks & World",
-    topics: ["tech", "ai", "stocks", "world"],
+    topics: ["tech", "ai", "stocks", "world", "viral"],
   },
   {
-    id: "silicon-gamer",
+    id: "silicon-arcade",
     label: "Silicon & Arcade",
-    description: "Tech, AI & Games",
-    topics: ["tech", "ai", "games"],
-  },
-  {
-    id: "wall-street",
-    label: "Ticker & Ledger",
-    description: "Financial, Stocks & Tech",
-    topics: ["financial", "stocks", "tech"],
+    description: "Tech, AI, Games & Viral",
+    topics: ["tech", "ai", "games", "viral"],
   },
   {
     id: "full-broadsheet",
@@ -119,20 +119,27 @@ export const EDITION_PRESETS: EditionPreset[] = [
 export interface FeedSource {
   name: string;
   url: string;
-  type: "rss" | "spaceflight" | "hn" | "devto" | "hf" | "bluesky";
+  type: "rss" | "spaceflight" | "hn" | "devto" | "hf" | "bluesky" | "lobsters" | "mastodon";
 }
 
 export const TOPIC_SOURCES: Record<TopicId, FeedSource[]> = {
   tech: [
+    { name: "Ars Technica", url: "https://feeds.arstechnica.com/arstechnica/index", type: "rss" },
+    { name: "Lobste.rs", url: "https://lobste.rs/hottest.json", type: "lobsters" },
+    { name: "Hacker News", url: "https://hn.algolia.com/api/v1/search?tags=front_page&hitsPerPage=10", type: "hn" },
     { name: "The Guardian", url: "https://www.theguardian.com/uk/technology/rss", type: "rss" },
     { name: "BBC Tech", url: "https://feeds.bbci.co.uk/news/technology/rss.xml", type: "rss" },
-    { name: "Hacker News", url: "https://hn.algolia.com/api/v1/search?tags=front_page&hitsPerPage=10", type: "hn" },
     { name: "Dev.to Top", url: "https://dev.to/api/articles?top=1&per_page=8", type: "devto" },
   ],
   ai: [
+    { name: "HuggingFace AI", url: "https://huggingface.co/api/daily_papers?limit=8", type: "hf" },
     { name: "Guardian AI", url: "https://www.theguardian.com/technology/artificialintelligenceai/rss", type: "rss" },
     { name: "MIT News AI", url: "https://news.mit.edu/rss/topic/artificial-intelligence2", type: "rss" },
-    { name: "HuggingFace AI", url: "https://huggingface.co/api/daily_papers?limit=8", type: "hf" },
+    {
+      name: "AI Wire",
+      url: "https://news.google.com/rss/search?q=(OpenAI+OR+Anthropic+OR+Gemini+OR+LLM+OR+AI+model)+when:2d&hl=en-US&gl=US&ceid=US:en",
+      type: "rss",
+    },
   ],
   games: [
     { name: "GameSpot", url: "https://www.gamespot.com/feeds/news/", type: "rss" },
@@ -171,9 +178,14 @@ export const TOPIC_SOURCES: Record<TopicId, FeedSource[]> = {
       url: "https://public.api.bsky.app/xrpc/app.bsky.feed.getFeed?feed=at://did:plc:z72i7hdynmk6r22z27h6tvur/app.bsky.feed.generator/whats-hot&limit=10",
       type: "bluesky",
     },
+    {
+      name: "X & IG Trends",
+      url: "https://news.google.com/rss/search?q=(Twitter+OR+Instagram+OR+Threads+OR+AI+app)+trend+OR+launch+when:2d&hl=en-US&gl=US&ceid=US:en",
+      type: "rss",
+    },
+    { name: "Mastodon Trends", url: "https://mastodon.social/api/v1/trends/links?limit=8", type: "mastodon" },
     { name: "Hacker News", url: "https://hn.algolia.com/api/v1/search?tags=front_page&hitsPerPage=10", type: "hn" },
-    { name: "Dev.to Top", url: "https://dev.to/api/articles?top=1&per_page=8", type: "devto" },
-    { name: "HuggingFace AI", url: "https://huggingface.co/api/daily_papers?limit=6", type: "hf" },
+    { name: "Product Hunt", url: "https://www.producthunt.com/feed", type: "rss" },
   ],
 };
 

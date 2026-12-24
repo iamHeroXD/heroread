@@ -190,6 +190,8 @@ export default function HomePage() {
     setEdition({
       articles: savedArticles,
       viralPulse: [],
+      githubRepos: [],
+      newApps: [],
       insights: {
         executiveBullets: [],
         trendingEntities: [],

@@ -117,7 +117,13 @@ export interface EditionInsights {
 
 export interface ViralPost {
   id: string;
-  platform: "Bluesky" | "Hacker News" | "Dev.to" | "HuggingFace AI";
+  platform:
+    | "Bluesky"
+    | "Hacker News"
+    | "Dev.to"
+    | "HuggingFace AI"
+    | "Mastodon"
+    | "X / IG Trends";
   author: string;
   headline: string;
   snippet: string;
@@ -127,9 +133,34 @@ export interface ViralPost {
   publishedAt: string;
 }
 
+export interface GitHubRepo {
+  id: string;
+  fullName: string;
+  description: string;
+  url: string;
+  stars: number;
+  forks: number;
+  language: string;
+  topics: string[];
+  category: "famous" | "rising";
+  nerdTake: string;
+}
+
+export interface NewAppLaunch {
+  id: string;
+  name: string;
+  tagline: string;
+  url: string;
+  source: "Product Hunt" | "Show HN";
+  badge: string;
+  publishedAt: string;
+}
+
 export interface EditionData {
   articles: NewsArticle[];
   viralPulse: ViralPost[];
+  githubRepos: GitHubRepo[];
+  newApps: NewAppLaunch[];
   insights: EditionInsights;
   markets: MarketQuote[];
   weather: WeatherInfo;
