@@ -149,7 +149,7 @@ async function fetchRssSource(source: FeedSource, topic: TopicId): Promise<NewsA
   try {
     const res = await fetch(source.url, {
       headers: {
-        "User-Agent": "HeroREAD-Broadsheet/1.0 (+https://heroread.vercel.app)",
+        "User-Agent": "HeroNews-Broadsheet/1.0 (+https://heronews.vercel.app)",
         Accept: "application/rss+xml, application/atom+xml, application/xml, text/xml;q=0.9",
       },
       next: { revalidate: 180 },
@@ -218,7 +218,7 @@ async function fetchRssSource(source: FeedSource, topic: TopicId): Promise<NewsA
 async function fetchSpaceflightSource(source: FeedSource, topic: TopicId): Promise<NewsArticle[]> {
   try {
     const res = await fetch(source.url, {
-      headers: { "User-Agent": "HeroREAD-Broadsheet/1.0" },
+      headers: { "User-Agent": "HeroNews-Broadsheet/1.0" },
       next: { revalidate: 180 },
       signal: AbortSignal.timeout(5500),
     });
@@ -259,7 +259,7 @@ async function enrichMissingOgImage(article: NewsArticle): Promise<NewsArticle> 
   if (article.image) return article;
   try {
     const res = await fetch(article.url, {
-      headers: { "User-Agent": "HeroREAD-Broadsheet/1.0" },
+      headers: { "User-Agent": "HeroNews-Broadsheet/1.0" },
       signal: AbortSignal.timeout(1800),
     });
     if (!res.ok) return article;

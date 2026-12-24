@@ -103,7 +103,7 @@ export function NewsstandSelector({
                   ESTABLISHED 2026 · MORNING TYPESETTING DESK
                 </div>
                 <h1 className="font-masthead text-4xl sm:text-6xl font-black tracking-tight text-[#1b1611] leading-none mt-1">
-                  Hero<span className="italic font-bold">READ</span>
+                  Hero<span className="italic font-bold">News</span>
                 </h1>
                 <p className="font-body italic text-sm sm:text-base text-[#4b4033] mt-1">
                   Vintage Broadsheet · Instant 30-Second Briefs, Sparklines &amp; Live Wire
@@ -327,7 +327,7 @@ export function NewsstandSelector({
           >
             <Printer className="w-5 h-5 group-hover:scale-110 transition-transform" />
             <span className="font-condensed text-lg sm:text-xl uppercase tracking-[0.14em] font-bold">
-              Print My HeroREAD ({selectedTopics.length})
+              Print My HeroNews ({selectedTopics.length})
             </span>
           </button>
         </footer>

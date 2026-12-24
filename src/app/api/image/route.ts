@@ -24,7 +24,7 @@ export async function GET(request: NextRequest) {
     const upstream = await fetch(parsed.toString(), {
       headers: {
         "User-Agent":
-          "Mozilla/5.0 (compatible; HeroREAD-Broadsheet/1.0; +https://heroread.vercel.app)",
+          "Mozilla/5.0 (compatible; HeroNews-Broadsheet/1.0; +https://heronews.vercel.app)",
         Accept: "image/avif,image/webp,image/apng,image/*,*/*;q=0.8",
       },
       signal: AbortSignal.timeout(5500),

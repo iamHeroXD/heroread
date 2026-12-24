@@ -1,17 +1,20 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowDownRight,
   ArrowUpRight,
   Bookmark,
+  Check,
   CloudSun,
   Eye,
   Newspaper,
   Printer,
   RefreshCw,
   Search,
+  Share2,
   Sparkles,
+  Sun,
   TrendingUp,
   Type,
   Zap,
@@ -22,6 +25,8 @@ import { NewsImage } from "@/components/NewsImage";
 import { Sparkline } from "@/components/Sparkline";
 import { TOPIC_MAP, WEATHER_CITIES } from "@/lib/topics";
 import { ArticleSignal, EditionData, NewsArticle, TopicId } from "@/types/news";
+
+export type PaperTheme = "warm" | "daylight" | "sepia";
 
 interface NewspaperViewProps {
   edition: EditionData;
@@ -37,6 +42,10 @@ interface NewspaperViewProps {
   onToggleLargeText: () => void;
   skimMode: boolean;
   onToggleSkimMode: () => void;
+  paperTheme: PaperTheme;
+  onChangePaperTheme: (theme: PaperTheme) => void;
+  autoSync: boolean;
+  onToggleAutoSync: () => void;
   savedArticles: NewsArticle[];
   onToggleSave: (article: NewsArticle) => void;
   initialTab?: "front" | "sections" | "markets" | "saved";
@@ -70,7 +79,7 @@ function formatPrice(price: number): string {
 
 const DAILY_TRIVIA = [
   {
-    q: "Which 19th-century invention allowed newspapers like HeroREAD to print thousands of sheets per hour on continuous paper rolls?",
+    q: "Which 19th-century invention allowed newspapers like HeroNews to print thousands of sheets per hour on continuous paper rolls?",
     options: ["Rotary Printing Press", "Daguerreotype", "Linotype Telegraph"],
     answer: 0,
     fact: "Richard March Hoe's rotary printing press (1843) revolutionized mass-market daily broadsheets!",
@@ -97,6 +106,10 @@ export function NewspaperView({
   onToggleLargeText,
   skimMode,
   onToggleSkimMode,
+  paperTheme,
+  onChangePaperTheme,
+  autoSync,
+  onToggleAutoSync,
   savedArticles,
   onToggleSave,
   initialTab = "front",
@@ -108,6 +121,49 @@ export function NewspaperView({
   const [triviaChoice, setTriviaChoice] = useState<number | null>(null);
   const [subscriberEmail, setSubscriberEmail] = useState("");
   const [subscribedMsg, setSubscribedMsg] = useState(false);
+  const [sharedCopied, setSharedCopied] = useState(false);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
+
+  // Power keyboard shortcuts for fast navigation
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT")) {
+        return;
+      }
+      if (e.key === "/") {
+        e.preventDefault();
+        setActiveTab("front");
+        setTimeout(() => searchInputRef.current?.focus(), 20);
+      } else if (e.key.toLowerCase() === "s") {
+        onToggleSkimMode();
+      } else if (e.key.toLowerCase() === "m") {
+        setActiveTab("markets");
+      } else if (e.key.toLowerCase() === "f") {
+        setActiveTab("front");
+      } else if (e.key.toLowerCase() === "r") {
+        onReprint();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [onToggleSkimMode, onReprint]);
+
+  const cyclePaperTheme = () => {
+    const order: PaperTheme[] = ["warm", "daylight", "sepia"];
+    const next = order[(order.indexOf(paperTheme) + 1) % order.length];
+    onChangePaperTheme(next);
+  };
+
+  const handleShareEdition = async () => {
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      setSharedCopied(true);
+      setTimeout(() => setSharedCopied(false), 1800);
+    } catch {
+      // Ignore clipboard failure
+    }
+  };
 
   const savedIds = useMemo(() => new Set(savedArticles.map((a) => a.id)), [savedArticles]);
 
@@ -287,7 +343,15 @@ export function NewspaperView({
           </button>
         </aside>
 
-        <main className="broadsheet-paper px-4 sm:px-9 py-6 sm:py-8">
+        <main
+          className={`broadsheet-paper px-4 sm:px-9 py-6 sm:py-8 ${
+            paperTheme === "daylight"
+              ? "paper-daylight"
+              : paperTheme === "sepia"
+                ? "paper-sepia"
+                : ""
+          }`}
+        >
           {/* ================= MASTHEAD ================= */}
           <header className="border-b-2 border-[#2b231a] pb-3.5">
             <div className="flex flex-col md:flex-row items-center justify-between gap-4">
@@ -304,7 +368,7 @@ export function NewspaperView({
                     </span>
                   </div>
                   <h1 className="font-masthead text-5xl sm:text-7xl font-black tracking-tight text-[#1b1611] leading-[0.95] mt-1">
-                    Hero<span className="italic font-bold">READ</span>
+                    Hero<span className="italic font-bold">News</span>
                   </h1>
                   <div className="flex items-center gap-2 mt-1.5">
                     <span className="h-[1px] w-6 bg-[#2b231a]" />
@@ -446,7 +510,7 @@ export function NewspaperView({
                       : "bg-[#f7f1e3] text-[#1b1611] border-[#2b231a]/45 hover:bg-[#e5dac2]"
                   }`}
                 >
-                  <Type className="w-3 h-3" /> {largeText ? "Large Text" : "Std Text"}
+                  <Type className="w-3 h-3" /> {largeText ? "Large" : "Std"}
                 </button>
                 <button
                   type="button"
@@ -459,13 +523,33 @@ export function NewspaperView({
                 >
                   <Eye className="w-3 h-3" /> {fullColorPhotos ? "Color" : "Vintage"}
                 </button>
+                <button
+                  type="button"
+                  onClick={cyclePaperTheme}
+                  className="flex-1 px-2 py-1 text-[11px] font-condensed uppercase tracking-wider border border-[#2b231a]/45 bg-[#f7f1e3] hover:bg-[#e5dac2] text-[#1b1611] flex items-center justify-center gap-1 cursor-pointer"
+                  title="Switch paper reading tint"
+                >
+                  <Sun className="w-3 h-3" /> {paperTheme}
+                </button>
               </div>
             </div>
 
-            {/* Col 4: Refresh & Reprint */}
+            {/* Col 4: Refresh, Share & Reprint */}
             <div className="px-3 py-1.5 flex flex-col justify-center gap-1.5">
-              <div className="font-condensed text-xs uppercase tracking-[0.16em] font-bold text-[#4b4033]">
-                PRESS CONTROLS
+              <div className="flex items-center justify-between">
+                <span className="font-condensed text-xs uppercase tracking-[0.16em] font-bold text-[#4b4033]">
+                  PRESS CONTROLS
+                </span>
+                <button
+                  type="button"
+                  onClick={onToggleAutoSync}
+                  className={`font-ticker text-[10px] cursor-pointer ${
+                    autoSync ? "text-[#1f592c] font-bold" : "text-[#6b5b47]"
+                  }`}
+                  title="Toggle 5-minute live auto-refresh"
+                >
+                  {autoSync ? "● AUTO 5M" : "○ MANUAL"}
+                </button>
               </div>
               <div className="flex items-center gap-1.5">
                 <button
@@ -475,7 +559,16 @@ export function NewspaperView({
                   className="flex-1 px-2 py-1 text-[11px] font-condensed uppercase tracking-wider border border-[#2b231a] bg-[#f7f1e3] hover:bg-[#e5dac2] text-[#1b1611] flex items-center justify-center gap-1 cursor-pointer disabled:opacity-50"
                 >
                   <RefreshCw className={`w-3 h-3 ${refreshing ? "animate-spin" : ""}`} />
-                  {refreshing ? "Syncing" : "Refresh"}
+                  {refreshing ? "Sync" : "Sync"}
+                </button>
+                <button
+                  type="button"
+                  onClick={handleShareEdition}
+                  className="flex-1 px-2 py-1 text-[11px] font-condensed uppercase tracking-wider border border-[#2b231a] bg-[#f7f1e3] hover:bg-[#e5dac2] text-[#1b1611] flex items-center justify-center gap-1 cursor-pointer"
+                  title="Copy shareable link to this custom edition"
+                >
+                  {sharedCopied ? <Check className="w-3 h-3 text-[#1f592c]" /> : <Share2 className="w-3 h-3" />}
+                  {sharedCopied ? "Copied" : "Share"}
                 </button>
                 <button
                   type="button"
@@ -546,10 +639,11 @@ export function NewspaperView({
               <div className="relative w-full md:w-64">
                 <Search className="w-3.5 h-3.5 text-[#5c4d3b] absolute left-2.5 top-1/2 -translate-y-1/2" />
                 <input
+                  ref={searchInputRef}
                   type="search"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Filter dispatches or keywords..."
+                  placeholder="Filter dispatches (/ to focus)..."
                   className="w-full pl-8 pr-3 py-1.5 bg-[#f7f1e3] border border-[#2b231a]/50 font-body text-sm text-[#1b1611] placeholder:text-[#756754] focus:outline-none focus:border-[#1b1611]"
                 />
               </div>
@@ -1406,7 +1500,7 @@ export function NewspaperView({
                   ✦ LIVE EDITION COLOPHON
                 </h3>
                 <p className="font-body text-xs sm:text-sm text-[#3d3326] mt-2 leading-relaxed">
-                  <strong>HeroREAD</strong> distills live RSS &amp; open dispatches from The
+                  <strong>HeroNews</strong> distills live RSS &amp; open dispatches from The
                   Guardian, BBC, CNBC, GameSpot, Rock Paper Shotgun, MIT AI, CoinDesk,
                   Spaceflight News, Yahoo Finance, CoinGecko, Open-Meteo &amp; Wikipedia.
                 </p>
@@ -1449,7 +1543,7 @@ export function NewspaperView({
                 </form>
                 {subscribedMsg && (
                   <p className="font-stamp text-xs text-[#245c2d] mt-2">
-                    ✓ Registered in today&apos;s HeroREAD press ledger!
+                    ✓ Registered in today&apos;s HeroNews press ledger!
                   </p>
                 )}
               </div>
@@ -1458,7 +1552,7 @@ export function NewspaperView({
 
           <footer className="mt-4 pt-3 border-t border-[#2b231a]/40 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs font-body text-[#4b4033]">
             <div>
-              © {new Date().getFullYear()} <strong>HeroREAD</strong> Broadsheet ·{" "}
+              © {new Date().getFullYear()} <strong>HeroNews</strong> Broadsheet ·{" "}
               <button
                 type="button"
                 onClick={() => setActiveTab("front")}

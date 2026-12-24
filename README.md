@@ -1,21 +1,17 @@
-# HeroREAD — Vintage Live Broadsheet Newspaper
+# HeroNews — Vintage Live Broadsheet Newspaper
 
-**HeroREAD** is an interactive old-school broadsheet newspaper web app built with Next.js, TypeScript, and Tailwind CSS.
+**HeroNews** is an interactive vintage broadsheet newspaper web app built with Next.js, TypeScript, and Tailwind CSS.
 
 ## Features
 
-- **Morning Newsstand Selector**: Choose one or multiple beats (`Tech`, `AI & Future`, `Games`, `Sports`, `Financial`, `Stocks & Crypto`, `World`, `Science & Space`, `Culture & Film`) or pick a one-click edition preset.
-- **Rotary Printing Press Animation**: Fires up an animated HeroREAD printing press with spinning ink rollers, oscillating carriage, optional mechanical audio, and a live paper-feed unroll as articles & markets sync.
-- **Authentic Weathered Broadsheet Layout**:
-  - Dark walnut desk backdrop, stacked weathered newsprint sheet, and left-spine bookmark tabs (`FRONT`, `BEATS`, `MARKETS`, `SAVED`, `REPRINT`).
-  - Live scrolling **Stocks, Crypto & Breaking News Ticker** bar.
-  - **Lead Story Box**, **News & Wire** centerpiece, **4-Panel Quick Wire Strip**, **Wall St. & Crypto Ledger**, **On This Day in History**, and **Today in Pictures** gallery.
-  - **Clipped Article Reader Modal** with full photo, extended excerpt fetching, bookmarking (`localStorage`), and print-to-PDF support.
-  - **Reading Comfort Controls**: Toggle Standard/Large typography and Vintage Halftone/Full Color photography.
+- **Morning Newsstand Order Slip**: Pick one or multiple beats (`Tech`, `AI & Future`, `Games`, `Sports`, `Financial`, `Stocks & Crypto`, `World`, `Science & Space`, `Culture & Film`) or use one-click presets, and choose **Fast-Scan Briefs** or **Classic Broadsheet**.
+- **Realistic Rotary Printing Press Animation**: Mechanical SVG rotary press with interlocking rotating brass gears, oscillating pressure gauge, reciprocating print carriage, newsprint feed spool, optional synthesized press audio + bell, and live broadsheet unroll.
+- **30-Second Edition Brief & Skim Mode**: Instant 1-line digest across every selected beat, 1-click trending entity filters, wire tone pulse, coverage breakdown, and reading-time saved counter.
+- **Live Markets, Sparklines, Weather & History**: Real-time stock/crypto ticker with 5-day SVG sparklines, live city weather ear, Wikipedia On This Day almanac, `localStorage` saved clippings, paper reading themes (`Classic`, `Daylight`, `Sepia`), keyboard shortcuts, and shareable edition URLs.
 
 ## Live Data Sources (Zero API Key Required)
 
-- **News & Photos**: The Guardian, BBC, CNBC, GameSpot, Rock Paper Shotgun, Nintendo Life, MIT News AI, CoinDesk, and Spaceflight News API.
+- **News & Photos**: The Guardian, BBC, CNBC, GameSpot, Rock Paper Shotgun, MIT News AI, CoinDesk, and Spaceflight News API.
 - **Markets & Crypto**: Yahoo Finance & CoinGecko.
 - **Weather & History**: Open-Meteo & Wikipedia On This Day API.
 

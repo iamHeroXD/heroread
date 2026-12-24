@@ -14,7 +14,7 @@
   --desk-dark: #140f0b;
 }
 
-/* Dark walnut wood desk backdrop inspired by classic editorial drafting tables */
+/* Dark walnut wood desk backdrop */
 .wood-desk {
   background-color: #16100c;
   background-image:
@@ -51,6 +51,27 @@
     7px -5px 0 -2px #d3c6ab,
     inset 0 0 65px rgba(122, 95, 58, 0.16);
   border: 1px solid #8b7b63;
+}
+
+/* Paper reading themes for eye comfort */
+.broadsheet-paper.paper-daylight {
+  background-color: #faf7f0;
+  background-image: linear-gradient(180deg, #fcfaf4 0%, #f6f1e6 100%);
+  box-shadow:
+    0 24px 70px rgba(0, 0, 0, 0.72),
+    -7px 7px 0 -2px #e5dfd1,
+    -13px 13px 0 -4px #cfc7b6,
+    inset 0 0 36px rgba(122, 95, 58, 0.06);
+}
+
+.broadsheet-paper.paper-sepia {
+  background-color: #e4d6ba;
+  background-image: linear-gradient(180deg, #e7dac0 0%, #dccaa8 100%);
+  box-shadow:
+    0 24px 70px rgba(0, 0, 0, 0.78),
+    -7px 7px 0 -2px #c8b695,
+    -13px 13px 0 -4px #ae9b79,
+    inset 0 0 80px rgba(92, 66, 34, 0.22);
 }
 
 .broadsheet-paper::before {
@@ -139,7 +160,7 @@
   animation-play-state: paused;
 }
 
-/* Printing press animations */
+/* Realistic Printing Press Animations */
 @keyframes roller-spin {
   from {
     transform: rotate(0deg);
@@ -152,34 +173,66 @@
 @keyframes press-vibrate {
   0%,
   100% {
-    transform: translateY(0px);
+    transform: translate(0px, 0px);
   }
-  25% {
-    transform: translateY(-1.5px);
+  20% {
+    transform: translate(-0.8px, -1.2px);
   }
-  50% {
-    transform: translateY(1px);
+  45% {
+    transform: translate(0.8px, 1px);
   }
-  75% {
-    transform: translateY(-0.5px);
+  70% {
+    transform: translate(-0.4px, 0.5px);
   }
 }
 
 @keyframes carriage-slide {
   0%,
   100% {
-    transform: translateX(-28px);
+    transform: translateX(-46px);
   }
   50% {
-    transform: translateX(28px);
+    transform: translateX(46px);
+  }
+}
+
+@keyframes gauge-needle {
+  0%,
+  100% {
+    transform: rotate(-28deg);
+  }
+  35% {
+    transform: rotate(18deg);
+  }
+  70% {
+    transform: rotate(36deg);
+  }
+}
+
+@keyframes piston-pump {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(7px);
+  }
+}
+
+@keyframes ink-lines-feed {
+  0% {
+    transform: translateY(-24px);
+  }
+  100% {
+    transform: translateY(0px);
   }
 }
 
 @keyframes paper-unroll {
   0% {
     clip-path: inset(0 0 100% 0);
-    transform: translateY(-28px);
-    opacity: 0.35;
+    transform: translateY(-34px);
+    opacity: 0.4;
   }
   100% {
     clip-path: inset(0 0 0% 0);
@@ -204,19 +257,32 @@
 }
 
 .animate-roller-reverse {
-  animation: roller-spin 1.4s linear infinite reverse;
+  animation: roller-spin 1.35s linear infinite reverse;
 }
 
 .animate-press-body {
-  animation: press-vibrate 0.22s ease-in-out infinite;
+  animation: press-vibrate 0.18s ease-in-out infinite;
 }
 
 .animate-carriage {
-  animation: carriage-slide 0.9s ease-in-out infinite;
+  animation: carriage-slide 0.85s ease-in-out infinite;
+}
+
+.animate-gauge {
+  transform-origin: bottom center;
+  animation: gauge-needle 1.6s ease-in-out infinite;
+}
+
+.animate-piston {
+  animation: piston-pump 0.45s ease-in-out infinite;
+}
+
+.animate-ink-feed {
+  animation: ink-lines-feed 0.6s linear infinite;
 }
 
 .animate-paper-unroll {
-  animation: paper-unroll 1.85s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: paper-unroll 2.2s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 .animate-sheet-drop {
@@ -235,7 +301,6 @@
   color: var(--ink);
 }
 
-/* Print stylesheet so user can actually print the broadsheet cleanly */
 @media print {
   .wood-desk {
     background: #ffffff !important;

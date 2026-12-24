@@ -40,7 +40,7 @@ export async function GET(request: NextRequest) {
   try {
     const res = await fetch(parsed.toString(), {
       headers: {
-        "User-Agent": "HeroREAD-Broadsheet/1.0 (+https://heroread.vercel.app)",
+        "User-Agent": "HeroNews-Broadsheet/1.0 (+https://heronews.vercel.app)",
         Accept: "text/html,application/xhtml+xml",
       },
       signal: AbortSignal.timeout(4500),

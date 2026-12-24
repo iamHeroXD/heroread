@@ -2,14 +2,15 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import { ArticleModal } from "@/components/ArticleModal";
-import { NewspaperView } from "@/components/NewspaperView";
+import { NewspaperView, PaperTheme } from "@/components/NewspaperView";
 import { NewsstandSelector } from "@/components/NewsstandSelector";
 import { PrintingPressAnimation } from "@/components/PrintingPressAnimation";
+import { TOPIC_MAP } from "@/lib/topics";
 import { EditionData, NewsArticle, TopicId } from "@/types/news";
 
 type AppPhase = "newsstand" | "printing" | "newspaper";
 
-const SAVED_STORAGE_KEY = "heroread_saved_clippings_v1";
+const SAVED_STORAGE_KEY = "heronews_saved_clippings_v1";
 
 export default function HomePage() {
   const [phase, setPhase] = useState<AppPhase>("newsstand");
@@ -23,7 +24,9 @@ export default function HomePage() {
   const [fullColorPhotos, setFullColorPhotos] = useState<boolean>(false);
   const [largeText, setLargeText] = useState<boolean>(false);
   const [skimMode, setSkimMode] = useState<boolean>(true);
+  const [paperTheme, setPaperTheme] = useState<PaperTheme>("warm");
   const [soundEnabled, setSoundEnabled] = useState<boolean>(true);
+  const [autoSync, setAutoSync] = useState<boolean>(false);
 
   const [edition, setEdition] = useState<EditionData | null>(null);
   const [fetchError, setFetchError] = useState<string | null>(null);
@@ -32,6 +35,16 @@ export default function HomePage() {
   const [savedArticles, setSavedArticles] = useState<NewsArticle[]>([]);
   const [initialTab, setInitialTab] = useState<"front" | "sections" | "markets" | "saved">("front");
 
+  const fetchEdition = useCallback(async (topics: TopicId[], city: string) => {
+    const query = encodeURIComponent(topics.join(","));
+    const res = await fetch(`/api/news?topics=${query}&city=${encodeURIComponent(city)}`);
+    if (!res.ok) {
+      throw new Error(`Press wire returned ${res.status}`);
+    }
+    return (await res.json()) as EditionData;
+  }, []);
+
+  // Load saved clippings & optional shared edition URL params on mount
   useEffect(() => {
     let active = true;
     Promise.resolve().then(() => {
@@ -45,11 +58,44 @@ export default function HomePage() {
       } catch {
         // Ignore storage errors
       }
+
+      const params = new URLSearchParams(window.location.search);
+      const urlTopics = params.get("topics");
+      const urlCity = params.get("city");
+      if (urlCity) setSelectedCity(urlCity);
+      if (urlTopics) {
+        const valid = urlTopics
+          .split(",")
+          .map((s) => s.trim().toLowerCase() as TopicId)
+          .filter((id): id is TopicId => Boolean(TOPIC_MAP[id]));
+        if (valid.length > 0) {
+          setSelectedTopics(valid);
+          setPhase("printing");
+          fetchEdition(valid, urlCity ?? "new-york")
+            .then((data) => {
+              if (active) setEdition(data);
+            })
+            .catch(() => {
+              if (active) setPhase("newsstand");
+            });
+        }
+      }
     });
     return () => {
       active = false;
     };
-  }, []);
+  }, [fetchEdition]);
+
+  // Optional 5-minute auto-sync when reading the paper
+  useEffect(() => {
+    if (!autoSync || phase !== "newspaper") return;
+    const id = setInterval(() => {
+      fetchEdition(selectedTopics, selectedCity)
+        .then((data) => setEdition(data))
+        .catch(() => {});
+    }, 300000);
+    return () => clearInterval(id);
+  }, [autoSync, phase, selectedTopics, selectedCity, fetchEdition]);
 
   const persistSaved = (next: NewsArticle[]) => {
     setSavedArticles(next);
@@ -75,21 +121,15 @@ export default function HomePage() {
     );
   };
 
-  const fetchEdition = useCallback(async (topics: TopicId[], city: string) => {
-    const query = encodeURIComponent(topics.join(","));
-    const res = await fetch(`/api/news?topics=${query}&city=${encodeURIComponent(city)}`);
-    if (!res.ok) {
-      throw new Error(`Press wire returned ${res.status}`);
-    }
-    return (await res.json()) as EditionData;
-  }, []);
-
   const handleStartPrint = async () => {
     if (selectedTopics.length === 0) return;
     setFetchError(null);
     setEdition(null);
     setInitialTab("front");
     setPhase("printing");
+
+    const nextUrl = `?topics=${encodeURIComponent(selectedTopics.join(","))}&city=${encodeURIComponent(selectedCity)}`;
+    window.history.replaceState(null, "", nextUrl);
 
     try {
       const data = await fetchEdition(selectedTopics, selectedCity);
@@ -98,6 +138,11 @@ export default function HomePage() {
       setFetchError(err instanceof Error ? err.message : "Failed to pull live news wire");
       setPhase("newsstand");
     }
+  };
+
+  const handleReprint = () => {
+    window.history.replaceState(null, "", window.location.pathname);
+    setPhase("newsstand");
   };
 
   const handleRefreshLive = async () => {
@@ -198,7 +243,7 @@ export default function HomePage() {
       {phase === "printing" && (
         <PrintingPressAnimation
           selectedTopics={selectedTopics}
-          dataReady={Boolean(edition)}
+          edition={edition}
           soundEnabled={soundEnabled}
           onComplete={() => {
             setPhase("newspaper");
@@ -224,7 +269,7 @@ export default function HomePage() {
         <NewspaperView
           edition={edition}
           onSelectArticle={setActiveArticle}
-          onReprint={() => setPhase("newsstand")}
+          onReprint={handleReprint}
           onRefreshLive={handleRefreshLive}
           refreshing={refreshing}
           selectedCity={selectedCity}
@@ -235,6 +280,10 @@ export default function HomePage() {
           onToggleLargeText={() => setLargeText((v) => !v)}
           skimMode={skimMode}
           onToggleSkimMode={() => setSkimMode((v) => !v)}
+          paperTheme={paperTheme}
+          onChangePaperTheme={setPaperTheme}
+          autoSync={autoSync}
+          onToggleAutoSync={() => setAutoSync((v) => !v)}
           savedArticles={savedArticles}
           onToggleSave={handleToggleSave}
           initialTab={initialTab}

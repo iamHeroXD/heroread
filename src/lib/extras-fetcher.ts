@@ -29,7 +29,7 @@ async function fetchYahooQuote(item: (typeof STOCK_SYMBOLS)[number]): Promise<Ma
       item.symbol
     )}?interval=1h&range=5d`;
     const res = await fetch(url, {
-      headers: { "User-Agent": "HeroREAD-Broadsheet/1.0" },
+      headers: { "User-Agent": "HeroNews-Broadsheet/1.0" },
       next: { revalidate: 120 },
       signal: AbortSignal.timeout(5500),
     });
@@ -77,7 +77,7 @@ async function fetchCryptoQuotes(): Promise<MarketQuote[]> {
     const res = await fetch(
       "https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&ids=bitcoin,ethereum,solana&sparkline=true&price_change_percentage=24h",
       {
-        headers: { "User-Agent": "HeroREAD-Broadsheet/1.0" },
+        headers: { "User-Agent": "HeroNews-Broadsheet/1.0" },
         next: { revalidate: 120 },
         signal: AbortSignal.timeout(5500),
       }
@@ -117,7 +117,7 @@ async function fetchCryptoQuotes(): Promise<MarketQuote[]> {
     const res = await fetch(
       "https://api.coingecko.com/api/v3/simple/price?ids=bitcoin,ethereum,solana&vs_currencies=usd&include_24hr_change=true",
       {
-        headers: { "User-Agent": "HeroREAD-Broadsheet/1.0" },
+        headers: { "User-Agent": "HeroNews-Broadsheet/1.0" },
         next: { revalidate: 120 },
         signal: AbortSignal.timeout(5500),
       }
@@ -217,7 +217,7 @@ export async function fetchOnThisDay(): Promise<HistoryEvent[]> {
     const res = await fetch(
       `https://en.wikipedia.org/api/rest_v1/feed/onthisday/events/${mm}/${dd}`,
       {
-        headers: { "User-Agent": "HeroREAD-Broadsheet/1.0" },
+        headers: { "User-Agent": "HeroNews-Broadsheet/1.0" },
         next: { revalidate: 3600 },
         signal: AbortSignal.timeout(4500),
       }

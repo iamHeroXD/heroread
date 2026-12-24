@@ -41,9 +41,9 @@ const plexMono = IBM_Plex_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "HeroREAD — Your Custom Live Vintage Broadsheet",
+  title: "HeroNews — Your Custom Live Vintage Broadsheet",
   description:
-    "Select today's beats, fire up the vintage printing press, and read a custom live broadsheet newspaper powered by real-time news, markets, weather, and history.",
+    "Select today's beats, fire up the vintage printing press, and read HeroNews — a custom live broadsheet newspaper with 30-second executive briefs, market sparklines, weather, and history.",
 };
 
 export default function RootLayout({

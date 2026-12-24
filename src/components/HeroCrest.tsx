@@ -9,7 +9,7 @@ export function HeroCrest({ className = "w-20 h-20" }: { className?: string }) {
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
       className={className}
-      aria-label="HeroREAD Press Crest"
+      aria-label="HeroNews Press Crest"
     >
       {/* Outer vintage stamp shield */}
       <rect
@@ -64,12 +64,12 @@ export function HeroCrest({ className = "w-20 h-20" }: { className?: string }) {
         y="94"
         textAnchor="middle"
         fill="#efe7d6"
-        fontSize="8.5"
+        fontSize="8"
         fontWeight="700"
-        letterSpacing="1.8"
+        letterSpacing="1.6"
         fontFamily="serif"
       >
-        PRESS 2026
+        HERONEWS
       </text>
     </svg>
   );
