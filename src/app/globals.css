@@ -15,6 +15,12 @@
 }
 
 /* Dark walnut wood desk backdrop */
+html,
+body {
+  overflow-x: clip;
+  max-width: 100%;
+}
+
 .wood-desk {
   background-color: #16100c;
   background-image:
@@ -45,12 +51,28 @@
     radial-gradient(circle at 86% 88%, rgba(176, 152, 114, 0.24) 0%, transparent 48%),
     linear-gradient(180deg, #f2ebdc 0%, #ede3ce 48%, #e8dcc4 100%);
   box-shadow:
-    0 24px 70px rgba(0, 0, 0, 0.72),
-    -7px 7px 0 -2px #d8ccb3,
-    -13px 13px 0 -4px #bfb195,
-    7px -5px 0 -2px #d3c6ab,
-    inset 0 0 65px rgba(122, 95, 58, 0.16);
+    0 14px 38px rgba(0, 0, 0, 0.65),
+    inset 0 0 36px rgba(122, 95, 58, 0.14);
   border: 1px solid #8b7b63;
+}
+
+@media (min-width: 640px) {
+  .broadsheet-paper {
+    box-shadow:
+      0 24px 70px rgba(0, 0, 0, 0.72),
+      -7px 7px 0 -2px #d8ccb3,
+      -13px 13px 0 -4px #bfb195,
+      7px -5px 0 -2px #d3c6ab,
+      inset 0 0 65px rgba(122, 95, 58, 0.16);
+  }
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
 }
 
 /* Paper reading themes for eye comfort */
@@ -293,12 +315,21 @@
 .drop-cap::first-letter {
   float: left;
   font-family: var(--font-playfair), Georgia, serif;
-  font-size: 3.1rem;
-  line-height: 0.85;
-  padding-right: 0.45rem;
-  padding-top: 0.25rem;
+  font-size: 2.35rem;
+  line-height: 0.88;
+  padding-right: 0.4rem;
+  padding-top: 0.2rem;
   font-weight: 900;
   color: var(--ink);
+}
+
+@media (min-width: 640px) {
+  .drop-cap::first-letter {
+    font-size: 3.1rem;
+    line-height: 0.85;
+    padding-right: 0.45rem;
+    padding-top: 0.25rem;
+  }
 }
 
 @media print {

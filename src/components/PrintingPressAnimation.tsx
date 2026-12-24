@@ -125,15 +125,15 @@ export function PrintingPressAnimation({
       <div className="w-full max-w-[840px] flex flex-col items-center">
         {/* TOP NEWSPRINT SUPPLY SPOOL + PAPER WEB FEED */}
         <div className="flex flex-col items-center relative z-0 -mb-2">
-          <div className="w-60 sm:w-80 h-11 bg-gradient-to-b from-[#d8ccb2] via-[#f4ecdc] to-[#bfb091] border-2 border-[#2b231a] rounded-full shadow-lg flex items-center justify-between px-4">
-            <div className="w-4 h-4 rounded-full bg-[#3a2d20] border border-[#b8893c]" />
-            <span className="font-stamp text-[10px] tracking-[0.2em] text-[#4b4033] uppercase">
-              NEWSPRINT ROLL · 60LB WEB
+          <div className="w-48 sm:w-80 h-9 sm:h-11 bg-gradient-to-b from-[#d8ccb2] via-[#f4ecdc] to-[#bfb091] border-2 border-[#2b231a] rounded-full shadow-lg flex items-center justify-between px-3 sm:px-4">
+            <div className="w-3 h-3 sm:w-4 sm:h-4 rounded-full bg-[#3a2d20] border border-[#b8893c]" />
+            <span className="font-stamp text-[9px] sm:text-[10px] tracking-[0.16em] sm:tracking-[0.2em] text-[#4b4033] uppercase">
+              NEWSPRINT · 60LB
             </span>
-            <div className="w-4 h-4 rounded-full bg-[#3a2d20] border border-[#b8893c]" />
+            <div className="w-3 h-3 sm:w-4 sm:h-4 rounded-full bg-[#3a2d20] border border-[#b8893c]" />
           </div>
           {/* Continuous Paper Web traveling into the press */}
-          <div className="w-48 sm:w-64 h-6 bg-[#efe7d6] border-x-2 border-[#2b231a] relative overflow-hidden">
+          <div className="w-40 sm:w-64 h-5 sm:h-6 bg-[#efe7d6] border-x-2 border-[#2b231a] relative overflow-hidden">
             <div
               className="absolute inset-0 opacity-25 animate-ink-feed"
               style={{
@@ -205,7 +205,7 @@ export function PrintingPressAnimation({
             <div className="flex items-center justify-between gap-3 sm:gap-5">
               {/* Left Interlocking Brass Gears */}
               <div className="flex items-center -space-x-2 shrink-0">
-                <GearWheel className="w-14 h-14 sm:w-18 sm:h-18 animate-roller" />
+                <GearWheel className="w-10 h-10 sm:w-18 sm:h-18 animate-roller" />
                 <GearWheel className="w-10 h-10 sm:w-12 sm:h-12 animate-roller-reverse hidden sm:block" />
               </div>
 
@@ -234,7 +234,7 @@ export function PrintingPressAnimation({
               {/* Right Interlocking Brass Gears */}
               <div className="flex items-center -space-x-2 shrink-0">
                 <GearWheel className="w-10 h-10 sm:w-12 sm:h-12 animate-roller hidden sm:block" />
-                <GearWheel className="w-14 h-14 sm:w-18 sm:h-18 animate-roller-reverse" />
+                <GearWheel className="w-10 h-10 sm:w-18 sm:h-18 animate-roller-reverse" />
               </div>
             </div>
 

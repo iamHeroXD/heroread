@@ -84,18 +84,18 @@ export function ArticleModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/80 backdrop-blur-[2px] flex items-center justify-center p-3 sm:p-6 overflow-y-auto"
+      className="fixed inset-0 z-50 bg-black/80 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-0 sm:p-6 overflow-y-auto"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
       aria-label={article.title}
     >
       <article
-        className="broadsheet-paper w-full max-w-[800px] max-h-[92vh] overflow-y-auto p-5 sm:p-9 animate-sheet-drop relative"
+        className="broadsheet-paper w-full max-w-[800px] max-h-[94vh] sm:max-h-[92vh] overflow-y-auto p-4 sm:p-9 animate-sheet-drop relative"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Top Clipping Bar */}
-        <div className="flex items-center justify-between gap-3 border-b-2 border-[#2b231a] pb-3">
+        <div className="sticky top-0 z-10 bg-[#efe7d6]/95 backdrop-blur-sm -mx-4 px-4 sm:mx-0 sm:px-0 py-2 sm:py-0 sm:static flex items-center justify-between gap-3 border-b-2 border-[#2b231a] pb-3">
           <div className="flex flex-wrap items-center gap-2">
             <span className="bg-[#1e1812] text-[#e6c278] px-2.5 py-0.5 font-condensed text-xs uppercase tracking-[0.16em]">
               {article.signal}
