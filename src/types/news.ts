@@ -18,10 +18,26 @@ export interface TopicMeta {
   defaultSelected?: boolean;
 }
 
+export type ArticleSignal =
+  | "BREAKING"
+  | "MARKET MOVER"
+  | "LAUNCH"
+  | "RESEARCH"
+  | "ANALYSIS"
+  | "DISPATCH";
+
+export type ArticleSentiment = "bullish" | "cautious" | "neutral";
+
 export interface NewsArticle {
   id: string;
   title: string;
   summary: string;
+  tldr: string;
+  bullets: string[];
+  signal: ArticleSignal;
+  sentiment: ArticleSentiment;
+  metrics: string[];
+  entities: string[];
   url: string;
   image: string | null;
   source: string;
@@ -40,6 +56,7 @@ export interface MarketQuote {
   changePercent: number;
   currency: string;
   kind: "index" | "stock" | "crypto" | "commodity";
+  sparkline: number[];
 }
 
 export interface WeatherInfo {
@@ -57,8 +74,46 @@ export interface HistoryEvent {
   url?: string;
 }
 
+export interface ExecutiveBullet {
+  articleId: string;
+  topic: TopicId;
+  topicLabel: string;
+  source: string;
+  signal: ArticleSignal;
+  headline: string;
+  tldr: string;
+  metric?: string;
+  readTimeMin: number;
+}
+
+export interface TrendingEntity {
+  term: string;
+  count: number;
+}
+
+export interface BeatStat {
+  topic: TopicId;
+  label: string;
+  count: number;
+  percent: number;
+}
+
+export interface EditionInsights {
+  executiveBullets: ExecutiveBullet[];
+  trendingEntities: TrendingEntity[];
+  beatBreakdown: BeatStat[];
+  sentimentSplit: {
+    bullishPct: number;
+    cautiousPct: number;
+    neutralPct: number;
+  };
+  totalReadMinutes: number;
+  skimReadMinutes: number;
+}
+
 export interface EditionData {
   articles: NewsArticle[];
+  insights: EditionInsights;
   markets: MarketQuote[];
   weather: WeatherInfo;
   history: HistoryEvent[];

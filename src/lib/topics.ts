@@ -126,7 +126,6 @@ export const TOPIC_SOURCES: Record<TopicId, FeedSource[]> = {
   games: [
     { name: "GameSpot", url: "https://www.gamespot.com/feeds/news/", type: "rss" },
     { name: "Rock Paper Shotgun", url: "https://www.rockpapershotgun.com/feed", type: "rss" },
-    { name: "Nintendo Life", url: "https://www.nintendolife.com/feeds/latest", type: "rss" },
     { name: "Guardian Games", url: "https://www.theguardian.com/games/rss", type: "rss" },
   ],
   sports: [

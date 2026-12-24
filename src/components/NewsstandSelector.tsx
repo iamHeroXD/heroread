@@ -9,6 +9,7 @@ import {
   Gamepad2,
   Globe2,
   Landmark,
+  Newspaper,
   Printer,
   Rocket,
   Sparkles,
@@ -16,6 +17,7 @@ import {
   Trophy,
   Volume2,
   VolumeX,
+  Zap,
 } from "lucide-react";
 import { HeroCrest } from "@/components/HeroCrest";
 import { EDITION_PRESETS, TOPICS, WEATHER_CITIES } from "@/lib/topics";
@@ -32,6 +34,8 @@ interface NewsstandSelectorProps {
   onTogglePhotoMode: () => void;
   soundEnabled: boolean;
   onToggleSound: () => void;
+  skimMode: boolean;
+  onToggleSkimMode: () => void;
   savedCount: number;
   onOpenSavedShortcut?: () => void;
 }
@@ -66,6 +70,8 @@ export function NewsstandSelector({
   onTogglePhotoMode,
   soundEnabled,
   onToggleSound,
+  skimMode,
+  onToggleSkimMode,
   savedCount,
   onOpenSavedShortcut,
 }: NewsstandSelectorProps) {
@@ -80,7 +86,13 @@ export function NewsstandSelector({
 
   return (
     <div className="min-h-screen py-6 sm:py-10 px-3 sm:px-6 flex flex-col items-center justify-center">
-      <main className="broadsheet-paper w-full max-w-[1040px] px-5 sm:px-10 py-7 sm:py-9 animate-sheet-drop">
+      <main className="broadsheet-paper w-full max-w-[1060px] px-5 sm:px-10 py-7 sm:py-9 animate-sheet-drop relative">
+        {/* Printer plate corner registration marks */}
+        <span className="hidden sm:block absolute top-3 left-3 font-ticker text-xs text-[#6e5d47] select-none">+</span>
+        <span className="hidden sm:block absolute top-3 right-3 font-ticker text-xs text-[#6e5d47] select-none">+</span>
+        <span className="hidden sm:block absolute bottom-3 left-3 font-ticker text-xs text-[#6e5d47] select-none">+</span>
+        <span className="hidden sm:block absolute bottom-3 right-3 font-ticker text-xs text-[#6e5d47] select-none">+</span>
+
         {/* Top Masthead Header */}
         <header className="border-b-2 border-[#2b231a] pb-4">
           <div className="flex flex-col md:flex-row items-center justify-between gap-4">
@@ -94,12 +106,12 @@ export function NewsstandSelector({
                   Hero<span className="italic font-bold">READ</span>
                 </h1>
                 <p className="font-body italic text-sm sm:text-base text-[#4b4033] mt-1">
-                  Custom Live Broadsheet — Freshly Inked to Your Exact Interests
+                  Vintage Broadsheet · Instant 30-Second Briefs, Sparklines &amp; Live Wire
                 </p>
               </div>
             </div>
 
-            <div className="ink-box px-4 py-2.5 bg-[#f6f0e3] text-center md:text-right shrink-0">
+            <div className="ink-box px-4 py-2.5 bg-[#f7f1e3] text-center md:text-right shrink-0">
               <div className="font-condensed text-xs uppercase tracking-[0.18em] font-bold text-[#8f2d1f]">
                 PRESS ORDER SLIP
               </div>
@@ -107,7 +119,7 @@ export function NewsstandSelector({
                 {todayStr}
               </div>
               <div className="font-ticker text-[11px] text-[#5c4d3b] mt-0.5">
-                LIVE WIRE READY · EDITION 24/7
+                ZERO-FLUFF SKIM OR CLASSIC READ
               </div>
             </div>
           </div>
@@ -120,12 +132,12 @@ export function NewsstandSelector({
             <span>{getGreeting()}, Reader — Choose What News Goes To Press Today</span>
             <span>★</span>
           </span>
-          <span className="font-ticker text-[11px] text-[#d9ccb2]">
+          <span className="font-ticker text-[11px] text-[#e6c278]">
             {selectedTopics.length} {selectedTopics.length === 1 ? "DESK" : "DESKS"} QUEUED
           </span>
         </div>
 
-        {/* Presets & Quick Controls */}
+        {/* Presets & Reading Mode Bar */}
         <section className="mt-5 pb-4 border-b border-[#2b231a]/30 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2">
             <span className="font-condensed text-xs uppercase tracking-widest font-bold text-[#4b4033] mr-1 flex items-center gap-1">
@@ -143,7 +155,7 @@ export function NewsstandSelector({
                   className={`px-3 py-1.5 text-xs font-condensed uppercase tracking-wider border transition-colors cursor-pointer ${
                     isMatch
                       ? "bg-[#1e1812] text-[#f2ead9] border-[#1e1812]"
-                      : "bg-[#f6f0e3] text-[#1b1611] border-[#2b231a]/50 hover:bg-[#e5dac2]"
+                      : "bg-[#f7f1e3] text-[#1b1611] border-[#2b231a]/45 hover:bg-[#e5dac2]"
                   }`}
                   title={preset.description}
                 >
@@ -154,33 +166,35 @@ export function NewsstandSelector({
             <button
               type="button"
               onClick={() =>
-                onSelectPreset(allSelected ? ["tech", "ai"] : TOPICS.map((t) => t.id))
+                onSelectPreset(allSelected ? ["tech", "ai", "stocks"] : TOPICS.map((t) => t.id))
               }
               className="px-3 py-1.5 text-xs font-condensed uppercase tracking-wider border border-dashed border-[#2b231a] text-[#8f2d1f] hover:bg-[#e5dac2] cursor-pointer"
             >
-              {allSelected ? "Reset to Essentials" : "Select All 9"}
+              {allSelected ? "Essentials Only" : "Select All 9"}
             </button>
           </div>
 
-          {savedCount > 0 && onOpenSavedShortcut && (
-            <button
-              type="button"
-              onClick={onOpenSavedShortcut}
-              className="font-stamp text-xs underline underline-offset-4 text-[#8f2d1f] hover:text-[#1b1611] cursor-pointer self-start lg:self-auto"
-            >
-              ★ Open {savedCount} Saved Clipping{savedCount === 1 ? "" : "s"}
-            </button>
-          )}
+          <div className="flex items-center gap-3">
+            {savedCount > 0 && onOpenSavedShortcut && (
+              <button
+                type="button"
+                onClick={onOpenSavedShortcut}
+                className="font-stamp text-xs underline underline-offset-4 text-[#8f2d1f] hover:text-[#1b1611] cursor-pointer"
+              >
+                ★ {savedCount} Saved Clipping{savedCount === 1 ? "" : "s"}
+              </button>
+            )}
+          </div>
         </section>
 
         {/* Multi-Select Topic Grid */}
         <section className="mt-5" aria-label="Select newspaper sections">
-          <div className="flex items-baseline justify-between mb-3">
+          <div className="flex flex-wrap items-baseline justify-between gap-2 mb-3">
             <h2 className="font-condensed text-xl sm:text-2xl font-bold uppercase tracking-wide text-[#1b1611]">
-              Select Today&apos;s Newspaper Sections
+              1. Pick Today&apos;s Newspaper Desks
             </h2>
             <span className="font-body italic text-sm text-[#4b4033]">
-              Pick one or as many as you&apos;d like
+              Every desk includes a 1-line digest so you never have to read everything
             </span>
           </div>
 
@@ -193,19 +207,19 @@ export function NewsstandSelector({
                   type="button"
                   onClick={() => onToggleTopic(topic.id)}
                   aria-pressed={active}
-                  className={`group relative text-left p-4 border-2 transition-all cursor-pointer flex flex-col justify-between min-h-[118px] ${
+                  className={`group relative text-left p-4 border-2 transition-all cursor-pointer flex flex-col justify-between min-h-[114px] ${
                     active
                       ? "bg-[#f8f3e7] border-[#1b1611] shadow-[4px_4px_0_#1b1611] -translate-y-0.5"
-                      : "bg-[#ebe1cb]/75 border-[#2b231a]/40 hover:border-[#1b1611] hover:bg-[#f4ecda]"
+                      : "bg-[#ebe1cb]/75 border-[#2b231a]/35 hover:border-[#1b1611] hover:bg-[#f5eddb]"
                   }`}
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex items-center gap-2.5">
                       <span
-                        className={`p-2 border ${
+                        className={`p-2 border transition-colors ${
                           active
-                            ? "bg-[#1e1812] text-[#f2ead9] border-[#1e1812]"
-                            : "bg-[#dfd3ba] text-[#2b231a] border-[#2b231a]/40"
+                            ? "bg-[#1e1812] text-[#e6c278] border-[#1e1812]"
+                            : "bg-[#dfd3ba] text-[#2b231a] border-[#2b231a]/35"
                         }`}
                       >
                         {TOPIC_ICONS[topic.id]}
@@ -224,7 +238,7 @@ export function NewsstandSelector({
                       className={`w-6 h-6 border-2 flex items-center justify-center shrink-0 transition-colors ${
                         active
                           ? "bg-[#8f2d1f] border-[#8f2d1f] text-[#f7f1e3]"
-                          : "border-[#2b231a]/50 bg-transparent text-transparent"
+                          : "border-[#2b231a]/45 bg-transparent text-transparent"
                       }`}
                     >
                       <Check className="w-4 h-4 stroke-[3]" />
@@ -237,7 +251,7 @@ export function NewsstandSelector({
                     </p>
                     {active && (
                       <span className="font-stamp text-[10px] px-1.5 py-0.5 border border-[#8f2d1f] text-[#8f2d1f] uppercase tracking-wider shrink-0 -rotate-2 bg-[#f8f3e7]">
-                        IN PRESS
+                        QUEUED
                       </span>
                     )}
                   </div>
@@ -247,12 +261,27 @@ export function NewsstandSelector({
           </div>
         </section>
 
-        {/* Bottom Edition Preferences + Print Action Bar */}
-        <footer className="mt-6 pt-5 border-t-2 border-[#2b231a] flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4">
-          <div className="flex flex-wrap items-center gap-3 text-sm">
+        {/* Step 2: Reading Density Selector + Print Action */}
+        <footer className="mt-6 pt-5 border-t-2 border-[#2b231a] flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-4">
+          <div className="flex flex-wrap items-center gap-2.5 text-sm">
+            {/* Fast-Scan vs Classic Toggle */}
+            <button
+              type="button"
+              onClick={onToggleSkimMode}
+              className={`px-3 py-2 border font-condensed text-xs uppercase tracking-wider font-bold flex items-center gap-1.5 cursor-pointer transition-colors ${
+                skimMode
+                  ? "bg-[#1e1812] text-[#e6c278] border-[#1e1812]"
+                  : "bg-[#e6dac0] text-[#1b1611] border-[#2b231a]/50 hover:bg-[#ddd0b2]"
+              }`}
+              title="Toggle between Fast-Scan 1-Line Briefs and Classic Broadsheet Paragraphs"
+            >
+              {skimMode ? <Zap className="w-3.5 h-3.5" /> : <Newspaper className="w-3.5 h-3.5" />}
+              {skimMode ? "Format: Fast-Scan Briefs" : "Format: Classic Broadsheet"}
+            </button>
+
             <label className="flex items-center gap-2 bg-[#e6dac0] border border-[#2b231a]/45 px-3 py-2">
               <span className="font-condensed text-xs uppercase tracking-wider font-bold text-[#2b231a]">
-                Weather Ear:
+                Weather:
               </span>
               <select
                 value={selectedCity}
@@ -272,7 +301,7 @@ export function NewsstandSelector({
               onClick={onTogglePhotoMode}
               className="bg-[#e6dac0] border border-[#2b231a]/45 px-3 py-2 font-condensed text-xs uppercase tracking-wider font-bold text-[#2b231a] hover:bg-[#ddd0b2] cursor-pointer"
             >
-              Photos: {fullColorPhotos ? "Full Color" : "Vintage Halftone"}
+              Photos: {fullColorPhotos ? "Full Color" : "Vintage Print"}
             </button>
 
             <button
@@ -286,7 +315,7 @@ export function NewsstandSelector({
               ) : (
                 <VolumeX className="w-3.5 h-3.5" />
               )}
-              Press Audio: {soundEnabled ? "On" : "Muted"}
+              Audio: {soundEnabled ? "On" : "Muted"}
             </button>
           </div>
 
@@ -294,7 +323,7 @@ export function NewsstandSelector({
             type="button"
             disabled={selectedTopics.length === 0}
             onClick={onPrint}
-            className="group bg-[#1e1812] hover:bg-[#8f2d1f] disabled:opacity-45 disabled:cursor-not-allowed text-[#f5efe1] px-7 py-4 border-2 border-[#1b1611] shadow-[5px_5px_0_#8f2d1f] hover:shadow-[3px_3px_0_#1b1611] active:translate-y-0.5 transition-all flex items-center justify-center gap-3 cursor-pointer"
+            className="group bg-[#1e1812] hover:bg-[#8f2d1f] disabled:opacity-45 disabled:cursor-not-allowed text-[#f5efe1] px-7 py-4 border-2 border-[#1b1611] shadow-[5px_5px_0_#8f2d1f] hover:shadow-[3px_3px_0_#1b1611] active:translate-y-0.5 transition-all flex items-center justify-center gap-3 cursor-pointer shrink-0"
           >
             <Printer className="w-5 h-5 group-hover:scale-110 transition-transform" />
             <span className="font-condensed text-lg sm:text-xl uppercase tracking-[0.14em] font-bold">

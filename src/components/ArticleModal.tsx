@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { Bookmark, Check, Copy, ExternalLink, X } from "lucide-react";
+import { Bookmark, Check, Copy, ExternalLink, X, Zap } from "lucide-react";
 import { NewsImage } from "@/components/NewsImage";
 import { NewsArticle } from "@/types/news";
 
@@ -91,13 +91,16 @@ export function ArticleModal({
       aria-label={article.title}
     >
       <article
-        className="broadsheet-paper w-full max-w-[780px] max-h-[92vh] overflow-y-auto p-5 sm:p-9 animate-sheet-drop relative"
+        className="broadsheet-paper w-full max-w-[800px] max-h-[92vh] overflow-y-auto p-5 sm:p-9 animate-sheet-drop relative"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Top Clipping Bar */}
         <div className="flex items-center justify-between gap-3 border-b-2 border-[#2b231a] pb-3">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="bg-[#1e1812] text-[#f2ead9] px-2.5 py-0.5 font-condensed text-xs uppercase tracking-[0.16em]">
+            <span className="bg-[#1e1812] text-[#e6c278] px-2.5 py-0.5 font-condensed text-xs uppercase tracking-[0.16em]">
+              {article.signal}
+            </span>
+            <span className="bg-[#efe7d6] border border-[#2b231a]/40 text-[#1b1611] px-2.5 py-0.5 font-condensed text-xs uppercase tracking-[0.14em]">
               {article.topicLabel} · {article.deskName}
             </span>
             <span className="font-stamp text-xs text-[#8f2d1f] uppercase">
@@ -125,7 +128,45 @@ export function ArticleModal({
             {article.author ? `By ${article.author} · ` : ""}
             Published {formattedDate}
           </span>
-          <span>EST. {article.readTimeMin} MIN READ</span>
+          <span>EST. {article.readTimeMin} MIN FULL READ</span>
+        </div>
+
+        {/* 15-Second Instant Executive Summary Box */}
+        <div className="mt-4 border-2 border-[#1b1611] bg-[#f8f3e7] p-4 shadow-[3px_3px_0_#1b1611]">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#2b231a]/25 pb-2 mb-2.5">
+            <span className="font-condensed text-xs uppercase tracking-[0.18em] font-bold text-[#8f2d1f] flex items-center gap-1.5">
+              <Zap className="w-3.5 h-3.5 fill-current" /> 15-Second Key Takeaways
+            </span>
+            {(article.metrics.length > 0 || article.entities.length > 0) && (
+              <div className="flex flex-wrap gap-1">
+                {article.metrics.map((m) => (
+                  <span
+                    key={m}
+                    className="font-ticker text-[10px] font-bold px-1.5 py-0.5 bg-[#1e1812] text-[#e6c278]"
+                  >
+                    {m}
+                  </span>
+                ))}
+                {article.entities.slice(0, 3).map((e) => (
+                  <span
+                    key={e}
+                    className="font-ticker text-[10px] px-1.5 py-0.5 bg-[#e6dac0] border border-[#2b231a]/30 text-[#1b1611]"
+                  >
+                    {e}
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <ul className="space-y-1.5 font-body text-sm sm:text-[15px] text-[#1b1611]">
+            {(article.bullets.length > 0 ? article.bullets : [article.tldr]).map((b, i) => (
+              <li key={i} className="flex items-start gap-2">
+                <span className="text-[#8f2d1f] font-bold mt-0.5">▪</span>
+                <span>{b}</span>
+              </li>
+            ))}
+          </ul>
         </div>
 
         {/* Featured Photo */}
@@ -142,7 +183,7 @@ export function ArticleModal({
           </p>
         </div>
 
-        {/* Readable Story Body */}
+        {/* Full Story Body */}
         <div
           className={`mt-5 font-body text-[#1b1611] space-y-4 leading-relaxed ${
             largeText ? "text-lg sm:text-[19px]" : "text-base sm:text-[17px]"

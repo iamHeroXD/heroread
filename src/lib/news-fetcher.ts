@@ -1,4 +1,5 @@
 import { XMLParser } from "fast-xml-parser";
+import { enrichArticleIntelligence } from "@/lib/analyzer";
 import { FeedSource, TOPIC_MAP, TOPIC_SOURCES } from "@/lib/topics";
 import { NewsArticle, TopicId } from "@/types/news";
 
@@ -52,7 +53,9 @@ function normalizeImageUrl(url: string | null | undefined): string | null {
   if (!url || typeof url !== "string") return null;
   let cleaned = url.trim();
   if (!cleaned.startsWith("http://") && !cleaned.startsWith("https://")) return null;
-  if (/pixel|doubleclick|1x1|spacer|feedburner|avatar|badge/i.test(cleaned)) return null;
+  if (/pixel|doubleclick|1x1|spacer|feedburner|avatar|badge|images\.nintendolife\.com/i.test(cleaned)) {
+    return null;
+  }
 
   if (cleaned.startsWith("http://")) {
     cleaned = cleaned.replace(/^http:\/\//i, "https://");
@@ -189,20 +192,22 @@ async function fetchRssSource(source: FeedSource, topic: TopicId): Promise<NewsA
       const image = extractArticleImage(item);
       const words = summary.split(/\s+/).length;
 
-      articles.push({
-        id: makeId(topic, url, title),
-        title,
-        summary,
-        url,
-        image,
-        source: source.name,
-        author: author && author !== "[object Object]" ? author : undefined,
-        publishedAt,
-        topic,
-        topicLabel: meta.label,
-        deskName: meta.deskName,
-        readTimeMin: Math.max(2, Math.min(8, Math.ceil(words / 35) + 2)),
-      });
+      articles.push(
+        enrichArticleIntelligence({
+          id: makeId(topic, url, title),
+          title,
+          summary,
+          url,
+          image,
+          source: source.name,
+          author: author && author !== "[object Object]" ? author : undefined,
+          publishedAt,
+          topic,
+          topicLabel: meta.label,
+          deskName: meta.deskName,
+          readTimeMin: Math.max(2, Math.min(8, Math.ceil(words / 35) + 2)),
+        })
+      );
     }
     return articles;
   } catch {
@@ -230,19 +235,21 @@ async function fetchSpaceflightSource(source: FeedSource, topic: TopicId): Promi
       }>;
     };
     const meta = TOPIC_MAP[topic];
-    return (data.results ?? []).slice(0, 8).map((item) => ({
-      id: makeId(topic, item.url, item.title),
-      title: cleanText(item.title, 180),
-      summary: cleanText(item.summary, 320),
-      url: item.url,
-      image: normalizeImageUrl(item.image_url),
-      source: item.news_site || source.name,
-      publishedAt: item.published_at || new Date().toISOString(),
-      topic,
-      topicLabel: meta.label,
-      deskName: meta.deskName,
-      readTimeMin: 3,
-    }));
+    return (data.results ?? []).slice(0, 8).map((item) =>
+      enrichArticleIntelligence({
+        id: makeId(topic, item.url, item.title),
+        title: cleanText(item.title, 180),
+        summary: cleanText(item.summary, 320),
+        url: item.url,
+        image: normalizeImageUrl(item.image_url),
+        source: item.news_site || source.name,
+        publishedAt: item.published_at || new Date().toISOString(),
+        topic,
+        topicLabel: meta.label,
+        deskName: meta.deskName,
+        readTimeMin: 3,
+      })
+    );
   } catch {
     return [];
   }

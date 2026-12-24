@@ -12,11 +12,22 @@ const STOCK_SYMBOLS = [
   { symbol: "GC=F", display: "GOLD", name: "Gold Futures", kind: "commodity" as const },
 ];
 
+function downsampleSparkline(values: Array<number | null | undefined>, target = 16): number[] {
+  const clean = values.filter((v): v is number => typeof v === "number" && Number.isFinite(v));
+  if (clean.length <= target) return clean;
+  const result: number[] = [];
+  const step = (clean.length - 1) / (target - 1);
+  for (let i = 0; i < target; i++) {
+    result.push(clean[Math.round(i * step)]);
+  }
+  return result;
+}
+
 async function fetchYahooQuote(item: (typeof STOCK_SYMBOLS)[number]): Promise<MarketQuote | null> {
   try {
     const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(
       item.symbol
-    )}?interval=1d&range=5d`;
+    )}?interval=1h&range=5d`;
     const res = await fetch(url, {
       headers: { "User-Agent": "HeroREAD-Broadsheet/1.0" },
       next: { revalidate: 120 },
@@ -32,14 +43,20 @@ async function fetchYahooQuote(item: (typeof STOCK_SYMBOLS)[number]): Promise<Ma
             previousClose?: number;
             currency?: string;
           };
+          indicators?: {
+            quote?: Array<{ close?: Array<number | null> }>;
+          };
         }>;
       };
     };
-    const meta = json.chart?.result?.[0]?.meta;
+    const result = json.chart?.result?.[0];
+    const meta = result?.meta;
     if (!meta?.regularMarketPrice) return null;
     const price = meta.regularMarketPrice;
     const prev = meta.chartPreviousClose ?? meta.previousClose ?? price;
     const changePercent = prev ? ((price - prev) / prev) * 100 : 0;
+    const closes = result?.indicators?.quote?.[0]?.close ?? [];
+    const sparkline = downsampleSparkline(closes, 16);
 
     return {
       symbol: item.display,
@@ -48,6 +65,7 @@ async function fetchYahooQuote(item: (typeof STOCK_SYMBOLS)[number]): Promise<Ma
       changePercent,
       currency: meta.currency ?? "USD",
       kind: item.kind,
+      sparkline: sparkline.length >= 2 ? sparkline : [prev, price],
     };
   } catch {
     return null;
@@ -55,6 +73,46 @@ async function fetchYahooQuote(item: (typeof STOCK_SYMBOLS)[number]): Promise<Ma
 }
 
 async function fetchCryptoQuotes(): Promise<MarketQuote[]> {
+  try {
+    const res = await fetch(
+      "https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&ids=bitcoin,ethereum,solana&sparkline=true&price_change_percentage=24h",
+      {
+        headers: { "User-Agent": "HeroREAD-Broadsheet/1.0" },
+        next: { revalidate: 120 },
+        signal: AbortSignal.timeout(5500),
+      }
+    );
+    if (res.ok) {
+      const list = (await res.json()) as Array<{
+        id: string;
+        symbol: string;
+        name: string;
+        current_price?: number;
+        price_change_percentage_24h?: number;
+        sparkline_in_7d?: { price?: number[] };
+      }>;
+      if (Array.isArray(list) && list.length > 0) {
+        return list
+          .filter((c) => typeof c.current_price === "number")
+          .map((c) => {
+            const pts = downsampleSparkline(c.sparkline_in_7d?.price ?? [], 16);
+            const price = c.current_price ?? 0;
+            return {
+              symbol: c.symbol.toUpperCase(),
+              name: c.name,
+              price,
+              changePercent: c.price_change_percentage_24h ?? 0,
+              currency: "USD",
+              kind: "crypto" as const,
+              sparkline: pts.length >= 2 ? pts : [price * 0.99, price],
+            };
+          });
+      }
+    }
+  } catch {
+    // Fall through to simple price endpoint
+  }
+
   try {
     const res = await fetch(
       "https://api.coingecko.com/api/v3/simple/price?ids=bitcoin,ethereum,solana&vs_currencies=usd&include_24hr_change=true",
@@ -76,14 +134,20 @@ async function fetchCryptoQuotes(): Promise<MarketQuote[]> {
     ];
     return mapping
       .filter((m) => data[m.id]?.usd !== undefined)
-      .map((m) => ({
-        symbol: m.symbol,
-        name: m.name,
-        price: data[m.id].usd ?? 0,
-        changePercent: data[m.id].usd_24h_change ?? 0,
-        currency: "USD",
-        kind: "crypto" as const,
-      }));
+      .map((m) => {
+        const price = data[m.id].usd ?? 0;
+        const pct = data[m.id].usd_24h_change ?? 0;
+        const prev = price / (1 + pct / 100);
+        return {
+          symbol: m.symbol,
+          name: m.name,
+          price,
+          changePercent: pct,
+          currency: "USD",
+          kind: "crypto" as const,
+          sparkline: [prev, price],
+        };
+      });
   } catch {
     return [];
   }
@@ -116,7 +180,7 @@ export async function fetchLiveWeather(cityId = "new-york"): Promise<WeatherInfo
     const url = `https://api.open-meteo.com/v1/forecast?latitude=${city.lat}&longitude=${city.lon}&current=temperature_2m,weather_code,wind_speed_10m`;
     const res = await fetch(url, {
       next: { revalidate: 600 },
-      signal: AbortSignal.timeout(3500),
+      signal: AbortSignal.timeout(4000),
     });
     if (!res.ok) throw new Error("Weather unavailable");
     const data = (await res.json()) as {
@@ -155,7 +219,7 @@ export async function fetchOnThisDay(): Promise<HistoryEvent[]> {
       {
         headers: { "User-Agent": "HeroREAD-Broadsheet/1.0" },
         next: { revalidate: 3600 },
-        signal: AbortSignal.timeout(4000),
+        signal: AbortSignal.timeout(4500),
       }
     );
     if (!res.ok) return [];
@@ -167,7 +231,6 @@ export async function fetchOnThisDay(): Promise<HistoryEvent[]> {
       }>;
     };
     const events = json.events ?? [];
-    // Pick 4 notable events across different eras
     const picked = events
       .filter((e) => e.year > 1700 && e.text && e.text.length < 220)
       .slice(0, 12);

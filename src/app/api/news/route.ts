@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { analyzeEdition } from "@/lib/analyzer";
 import { fetchLiveMarkets, fetchLiveWeather, fetchOnThisDay } from "@/lib/extras-fetcher";
 import { fetchNewsForTopics } from "@/lib/news-fetcher";
 import { TOPIC_MAP } from "@/lib/topics";
@@ -33,8 +34,11 @@ export async function GET(request: NextRequest) {
     fetchOnThisDay(),
   ]);
 
+  const insights = analyzeEdition(articles, finalTopics);
+
   const payload: EditionData = {
     articles,
+    insights,
     markets,
     weather,
     history,

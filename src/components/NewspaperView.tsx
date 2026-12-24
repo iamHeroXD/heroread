@@ -14,11 +14,14 @@ import {
   Sparkles,
   TrendingUp,
   Type,
+  Zap,
 } from "lucide-react";
+import { ExecutiveBrief } from "@/components/ExecutiveBrief";
 import { HeroCrest } from "@/components/HeroCrest";
 import { NewsImage } from "@/components/NewsImage";
+import { Sparkline } from "@/components/Sparkline";
 import { TOPIC_MAP, WEATHER_CITIES } from "@/lib/topics";
-import { EditionData, NewsArticle, TopicId } from "@/types/news";
+import { ArticleSignal, EditionData, NewsArticle, TopicId } from "@/types/news";
 
 interface NewspaperViewProps {
   edition: EditionData;
@@ -32,12 +35,23 @@ interface NewspaperViewProps {
   onTogglePhotoMode: () => void;
   largeText: boolean;
   onToggleLargeText: () => void;
+  skimMode: boolean;
+  onToggleSkimMode: () => void;
   savedArticles: NewsArticle[];
   onToggleSave: (article: NewsArticle) => void;
   initialTab?: "front" | "sections" | "markets" | "saved";
 }
 
 type TabId = "front" | "sections" | "markets" | "saved";
+
+const SIGNAL_BADGE: Record<ArticleSignal, string> = {
+  BREAKING: "bg-[#8f2d1f] text-[#f7f1e3]",
+  "MARKET MOVER": "bg-[#1e1812] text-[#e6c278]",
+  LAUNCH: "bg-[#234d32] text-[#f2f7f2]",
+  RESEARCH: "bg-[#2e3d59] text-[#f0f4fa]",
+  ANALYSIS: "bg-[#5a4326] text-[#f7f1e3]",
+  DISPATCH: "bg-[#3f3529] text-[#efe7d6]",
+};
 
 function formatTimeAgo(iso: string): string {
   const diffMs = Date.now() - new Date(iso).getTime();
@@ -81,12 +95,15 @@ export function NewspaperView({
   onTogglePhotoMode,
   largeText,
   onToggleLargeText,
+  skimMode,
+  onToggleSkimMode,
   savedArticles,
   onToggleSave,
   initialTab = "front",
 }: NewspaperViewProps) {
   const [activeTab, setActiveTab] = useState<TabId>(initialTab);
   const [topicFilter, setTopicFilter] = useState<TopicId | "all">("all");
+  const [activeEntity, setActiveEntity] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [triviaChoice, setTriviaChoice] = useState<number | null>(null);
   const [subscriberEmail, setSubscriberEmail] = useState("");
@@ -97,10 +114,19 @@ export function NewspaperView({
   const filteredArticles = useMemo(() => {
     return edition.articles.filter((art) => {
       if (topicFilter !== "all" && art.topic !== topicFilter) return false;
+      if (activeEntity) {
+        const needle = activeEntity.toLowerCase();
+        const matchesEntity =
+          art.entities.some((e) => e.toLowerCase() === needle) ||
+          art.title.toLowerCase().includes(needle) ||
+          art.summary.toLowerCase().includes(needle);
+        if (!matchesEntity) return false;
+      }
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase();
         return (
           art.title.toLowerCase().includes(q) ||
+          art.tldr.toLowerCase().includes(q) ||
           art.summary.toLowerCase().includes(q) ||
           art.source.toLowerCase().includes(q) ||
           art.topicLabel.toLowerCase().includes(q)
@@ -108,9 +134,8 @@ export function NewspaperView({
       }
       return true;
     });
-  }, [edition.articles, topicFilter, searchQuery]);
+  }, [edition.articles, topicFilter, activeEntity, searchQuery]);
 
-  // Prioritize stories with real photos for prominent photo slots
   const photoArticles = useMemo(
     () => filteredArticles.filter((a) => Boolean(a.image)),
     [filteredArticles]
@@ -120,9 +145,7 @@ export function NewspaperView({
   const usedIds = new Set<string>(leadArticle ? [leadArticle.id] : []);
 
   const takeNext = (count: number, preferPhoto = false): NewsArticle[] => {
-    const pool = preferPhoto
-      ? [...photoArticles, ...filteredArticles]
-      : filteredArticles;
+    const pool = preferPhoto ? [...photoArticles, ...filteredArticles] : filteredArticles;
     const picked: NewsArticle[] = [];
     for (const art of pool) {
       if (usedIds.has(art.id)) continue;
@@ -148,7 +171,7 @@ export function NewspaperView({
   });
 
   const trivia = DAILY_TRIVIA[new Date().getDate() % DAILY_TRIVIA.length];
-  const bodySizeClass = largeText ? "text-[17px] leading-[1.72]" : "text-[15.5px] leading-[1.65]";
+  const bodySizeClass = largeText ? "text-[17px] leading-[1.7]" : "text-[15.5px] leading-[1.62]";
 
   const tickerItems = useMemo(() => {
     const quoteStrings = edition.markets.map(
@@ -169,11 +192,31 @@ export function NewspaperView({
     setTimeout(() => setSubscribedMsg(false), 4000);
   };
 
+  const renderCardSummary = (art: NewsArticle) => {
+    if (skimMode) {
+      return (
+        <div className="mt-2 bg-[#efe7d6]/85 border-l-2 border-[#8f2d1f] pl-2.5 py-1">
+          <span className="font-condensed text-[10px] uppercase tracking-wider font-bold text-[#8f2d1f] mr-1.5">
+            KEY POINT:
+          </span>
+          <span className={`font-body text-[#1b1611] ${largeText ? "text-[15.5px]" : "text-sm"}`}>
+            {art.tldr}
+          </span>
+        </div>
+      );
+    }
+    return (
+      <p className={`font-body text-[#3b3126] mt-1.5 line-clamp-3 ${largeText ? "text-base" : "text-sm"}`}>
+        {art.summary}
+      </p>
+    );
+  };
+
   return (
     <div className="min-h-screen py-5 sm:py-9 px-2 sm:px-6 lg:pl-14 flex flex-col items-center">
       {/* Mobile Bookmark Navigation */}
       <nav
-        className="no-print lg:hidden w-full max-w-[1120px] mb-3 flex flex-wrap gap-1.5 justify-center"
+        className="no-print lg:hidden w-full max-w-[1140px] mb-3 flex flex-wrap gap-1.5 justify-center"
         aria-label="Newspaper sections"
       >
         {(
@@ -207,8 +250,8 @@ export function NewspaperView({
       </nav>
 
       {/* Main Weathered Broadsheet Container */}
-      <div className="relative w-full max-w-[1120px]">
-        {/* Left Spine Bookmark Tabs (Desktop — authentic reference detail!) */}
+      <div className="relative w-full max-w-[1140px]">
+        {/* Left Spine Bookmark Tabs (Desktop) */}
         <aside
           className="no-print hidden lg:flex flex-col gap-2.5 absolute -left-[44px] top-44 z-20"
           aria-label="Broadsheet spine tabs"
@@ -248,16 +291,17 @@ export function NewspaperView({
           {/* ================= MASTHEAD ================= */}
           <header className="border-b-2 border-[#2b231a] pb-3.5">
             <div className="flex flex-col md:flex-row items-center justify-between gap-4">
-              {/* Left Crest + Huge Title */}
               <div className="flex items-center gap-3 sm:gap-5">
-                <HeroCrest className="w-16 h-16 sm:w-22 sm:h-22 shrink-0" />
+                <HeroCrest className="w-16 h-16 sm:w-20 sm:h-20 shrink-0" />
                 <div>
                   <div className="flex flex-wrap items-center gap-2 font-stamp text-[10px] sm:text-[11px] uppercase tracking-[0.2em] text-[#5c4d3b]">
                     <span>ESTABLISHED 2026</span>
                     <span>·</span>
                     <span>{edition.editionNumber}</span>
                     <span>·</span>
-                    <span className="text-[#8f2d1f] font-bold">LIVE EDITION</span>
+                    <span className="text-[#8f2d1f] font-bold">
+                      {skimMode ? "FAST-SCAN EDITION" : "CLASSIC BROADSHEET"}
+                    </span>
                   </div>
                   <h1 className="font-masthead text-5xl sm:text-7xl font-black tracking-tight text-[#1b1611] leading-[0.95] mt-1">
                     Hero<span className="italic font-bold">READ</span>
@@ -265,7 +309,7 @@ export function NewspaperView({
                   <div className="flex items-center gap-2 mt-1.5">
                     <span className="h-[1px] w-6 bg-[#2b231a]" />
                     <p className="font-body italic text-xs sm:text-sm text-[#4b4033]">
-                      Making Live News Readable — Custom Inked From{" "}
+                      Custom Inked From{" "}
                       {edition.selectedTopics.map((t) => TOPIC_MAP[t]?.label).join(", ")}
                     </p>
                     <span className="h-[1px] flex-1 bg-[#2b231a]/40 hidden sm:block" />
@@ -273,8 +317,7 @@ export function NewspaperView({
                 </div>
               </div>
 
-              {/* Right Weather & Live Wire Ear */}
-              <div className="ink-box bg-[#f6f0e3]/90 px-4 py-2.5 flex flex-col items-center md:items-end text-center md:text-right shrink-0 min-w-[215px]">
+              <div className="ink-box bg-[#f7f1e3]/90 px-4 py-2.5 flex flex-col items-center md:items-end text-center md:text-right shrink-0 min-w-[220px]">
                 <div className="font-condensed text-[11px] uppercase tracking-[0.18em] font-bold text-[#1b1611]">
                   {todayFormatted}
                 </div>
@@ -309,53 +352,89 @@ export function NewspaperView({
             </div>
           </div>
 
-          {/* ================= 4-COLUMN PROMO / UTILITY STRIP ================= */}
+          {/* ================= 4-COLUMN UTILITY & MODE STRIP ================= */}
           <section className="no-print grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 border-b-2 border-[#2b231a] divide-y sm:divide-y-0 sm:divide-x divide-[#2b231a]/35 py-3">
-            {/* Col 1: City Weather Switcher */}
-            <div className="px-3 py-1.5 flex flex-col justify-center">
+            {/* Col 1: Fast-Scan Mode Switcher */}
+            <div className="px-3 py-1.5 flex flex-col justify-center gap-1.5">
               <div className="font-condensed text-xs uppercase tracking-[0.16em] font-bold text-[#4b4033]">
-                WEATHER BUREAU
+                ANALYSIS MODE
               </div>
-              <div className="flex items-center justify-between gap-2 mt-1">
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => !skimMode && onToggleSkimMode()}
+                  className={`flex-1 px-2 py-1.5 text-[11px] font-condensed uppercase tracking-wider border cursor-pointer flex items-center justify-center gap-1 ${
+                    skimMode
+                      ? "bg-[#1e1812] text-[#e6c278] border-[#1e1812] font-bold"
+                      : "bg-[#f7f1e3] text-[#1b1611] border-[#2b231a]/45 hover:bg-[#e5dac2]"
+                  }`}
+                >
+                  <Zap className="w-3 h-3" /> Skim Briefs
+                </button>
+                <button
+                  type="button"
+                  onClick={() => skimMode && onToggleSkimMode()}
+                  className={`flex-1 px-2 py-1.5 text-[11px] font-condensed uppercase tracking-wider border cursor-pointer flex items-center justify-center gap-1 ${
+                    !skimMode
+                      ? "bg-[#1e1812] text-[#e6c278] border-[#1e1812] font-bold"
+                      : "bg-[#f7f1e3] text-[#1b1611] border-[#2b231a]/45 hover:bg-[#e5dac2]"
+                  }`}
+                >
+                  <Newspaper className="w-3 h-3" /> Full Prose
+                </button>
+              </div>
+            </div>
+
+            {/* Col 2: Market Snapshot + Mini Sparkline */}
+            <button
+              type="button"
+              onClick={() => setActiveTab("markets")}
+              className="px-3 py-1.5 text-left hover:bg-[#e7dbc2]/70 transition-colors cursor-pointer flex items-center justify-between gap-2"
+            >
+              <div>
+                <div className="font-condensed text-xs uppercase tracking-[0.16em] font-bold text-[#4b4033] flex items-center gap-1.5">
+                  <span>EXCHANGE DESK</span>
+                  <TrendingUp className="w-3.5 h-3.5 text-[#8f2d1f]" />
+                </div>
+                <div className="font-masthead text-lg font-black text-[#1b1611] leading-tight mt-0.5">
+                  {edition.markets[0]
+                    ? `${edition.markets[0].symbol}: $${formatPrice(edition.markets[0].price)}`
+                    : "Markets"}
+                </div>
+                <div className="font-ticker text-[10px] text-[#5c4d3b]">
+                  {edition.markets[0]
+                    ? `${edition.markets[0].changePercent >= 0 ? "+" : ""}${edition.markets[0].changePercent.toFixed(2)}% · Full floor →`
+                    : "Open ticker →"}
+                </div>
+              </div>
+              {edition.markets[0]?.sparkline && (
+                <Sparkline
+                  points={edition.markets[0].sparkline}
+                  positive={edition.markets[0].changePercent >= 0}
+                  width={72}
+                  height={28}
+                />
+              )}
+            </button>
+
+            {/* Col 3: Reading Comfort & Weather */}
+            <div className="px-3 py-1.5 flex flex-col justify-center gap-1.5">
+              <div className="flex items-center justify-between">
+                <span className="font-condensed text-xs uppercase tracking-[0.16em] font-bold text-[#4b4033]">
+                  READABILITY &amp; CITY
+                </span>
                 <select
                   value={selectedCity}
                   onChange={(e) => onChangeCity(e.target.value)}
-                  className="bg-[#e6dac0] border border-[#2b231a]/45 px-2 py-1 font-body text-sm font-semibold text-[#1b1611] cursor-pointer w-full"
+                  className="bg-transparent font-ticker text-[10px] text-[#8f2d1f] font-bold cursor-pointer focus:outline-none"
                   aria-label="Select weather city"
                 >
                   {WEATHER_CITIES.map((c) => (
                     <option key={c.id} value={c.id}>
-                      {c.label} ({c.id === selectedCity ? `${edition.weather.temperatureC}°C` : "Switch"})
+                      {c.label}
                     </option>
                   ))}
                 </select>
-              </div>
-            </div>
-
-            {/* Col 2: Market Snapshot */}
-            <button
-              type="button"
-              onClick={() => setActiveTab("markets")}
-              className="px-3 py-1.5 text-left hover:bg-[#e7dbc2]/70 transition-colors cursor-pointer"
-            >
-              <div className="font-condensed text-xs uppercase tracking-[0.16em] font-bold text-[#4b4033] flex items-center justify-between">
-                <span>EXCHANGE DESK</span>
-                <TrendingUp className="w-3.5 h-3.5 text-[#8f2d1f]" />
-              </div>
-              <div className="font-masthead text-lg font-black text-[#1b1611] leading-tight mt-0.5">
-                {edition.markets[0]
-                  ? `${edition.markets[0].symbol}: $${formatPrice(edition.markets[0].price)}`
-                  : "Live Markets Ready"}
-              </div>
-              <div className="font-ticker text-[10px] text-[#5c4d3b]">
-                Click for full ticker & crypto ledger →
-              </div>
-            </button>
-
-            {/* Col 3: Reading Comfort Controls */}
-            <div className="px-3 py-1.5 flex flex-col justify-center gap-1.5">
-              <div className="font-condensed text-xs uppercase tracking-[0.16em] font-bold text-[#4b4033]">
-                READING COMFORT
               </div>
               <div className="flex items-center gap-1.5">
                 <button
@@ -364,10 +443,10 @@ export function NewspaperView({
                   className={`flex-1 px-2 py-1 text-[11px] font-condensed uppercase tracking-wider border cursor-pointer flex items-center justify-center gap-1 ${
                     largeText
                       ? "bg-[#1e1812] text-[#f2ead9] border-[#1e1812]"
-                      : "bg-[#f6f0e3] text-[#1b1611] border-[#2b231a]/50 hover:bg-[#e5dac2]"
+                      : "bg-[#f7f1e3] text-[#1b1611] border-[#2b231a]/45 hover:bg-[#e5dac2]"
                   }`}
                 >
-                  <Type className="w-3 h-3" /> {largeText ? "Large Ink" : "Std Ink"}
+                  <Type className="w-3 h-3" /> {largeText ? "Large Text" : "Std Text"}
                 </button>
                 <button
                   type="button"
@@ -375,7 +454,7 @@ export function NewspaperView({
                   className={`flex-1 px-2 py-1 text-[11px] font-condensed uppercase tracking-wider border cursor-pointer flex items-center justify-center gap-1 ${
                     fullColorPhotos
                       ? "bg-[#1e1812] text-[#f2ead9] border-[#1e1812]"
-                      : "bg-[#f6f0e3] text-[#1b1611] border-[#2b231a]/50 hover:bg-[#e5dac2]"
+                      : "bg-[#f7f1e3] text-[#1b1611] border-[#2b231a]/45 hover:bg-[#e5dac2]"
                   }`}
                 >
                   <Eye className="w-3 h-3" /> {fullColorPhotos ? "Color" : "Vintage"}
@@ -386,14 +465,14 @@ export function NewspaperView({
             {/* Col 4: Refresh & Reprint */}
             <div className="px-3 py-1.5 flex flex-col justify-center gap-1.5">
               <div className="font-condensed text-xs uppercase tracking-[0.16em] font-bold text-[#4b4033]">
-                PRESS ROOM
+                PRESS CONTROLS
               </div>
               <div className="flex items-center gap-1.5">
                 <button
                   type="button"
                   onClick={onRefreshLive}
                   disabled={refreshing}
-                  className="flex-1 px-2 py-1 text-[11px] font-condensed uppercase tracking-wider border border-[#2b231a] bg-[#f6f0e3] hover:bg-[#e5dac2] text-[#1b1611] flex items-center justify-center gap-1 cursor-pointer disabled:opacity-50"
+                  className="flex-1 px-2 py-1 text-[11px] font-condensed uppercase tracking-wider border border-[#2b231a] bg-[#f7f1e3] hover:bg-[#e5dac2] text-[#1b1611] flex items-center justify-center gap-1 cursor-pointer disabled:opacity-50"
                 >
                   <RefreshCw className={`w-3 h-3 ${refreshing ? "animate-spin" : ""}`} />
                   {refreshing ? "Syncing" : "Refresh"}
@@ -403,15 +482,26 @@ export function NewspaperView({
                   onClick={onReprint}
                   className="flex-1 px-2 py-1 text-[11px] font-condensed uppercase tracking-wider border border-[#1b1611] bg-[#8f2d1f] hover:bg-[#a63626] text-[#f5efe1] flex items-center justify-center gap-1 cursor-pointer"
                 >
-                  <Printer className="w-3 h-3" /> Change Topics
+                  <Printer className="w-3 h-3" /> Topics
                 </button>
               </div>
             </div>
           </section>
 
+          {/* ================= 30-SECOND EXECUTIVE BRIEF (ON FRONT & BEATS) ================= */}
+          {(activeTab === "front" || activeTab === "sections") && edition.articles.length > 0 && (
+            <ExecutiveBrief
+              insights={edition.insights}
+              articles={edition.articles}
+              activeEntity={activeEntity}
+              onSelectEntity={setActiveEntity}
+              onSelectArticle={onSelectArticle}
+            />
+          )}
+
           {/* ================= FILTER & SEARCH BAR ================= */}
           {(activeTab === "front" || activeTab === "sections") && (
-            <section className="no-print py-3 border-b border-[#2b231a]/30 flex flex-col md:flex-row md:items-center justify-between gap-2.5">
+            <section className="no-print py-3 mt-2 border-b border-[#2b231a]/30 flex flex-col md:flex-row md:items-center justify-between gap-2.5">
               <div className="flex flex-wrap items-center gap-1.5">
                 <button
                   type="button"
@@ -442,6 +532,15 @@ export function NewspaperView({
                     </button>
                   );
                 })}
+                {activeEntity && (
+                  <button
+                    type="button"
+                    onClick={() => setActiveEntity(null)}
+                    className="px-2.5 py-1 font-ticker text-[11px] bg-[#8f2d1f] text-[#f5efe1] cursor-pointer"
+                  >
+                    Topic: {activeEntity} ×
+                  </button>
+                )}
               </div>
 
               <div className="relative w-full md:w-64">
@@ -450,7 +549,7 @@ export function NewspaperView({
                   type="search"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search today's dispatches..."
+                  placeholder="Filter dispatches or keywords..."
                   className="w-full pl-8 pr-3 py-1.5 bg-[#f7f1e3] border border-[#2b231a]/50 font-body text-sm text-[#1b1611] placeholder:text-[#756754] focus:outline-none focus:border-[#1b1611]"
                 />
               </div>
@@ -461,26 +560,27 @@ export function NewspaperView({
           {activeTab === "front" && (
             <>
               {filteredArticles.length === 0 ? (
-                <div className="py-16 text-center border-2 border-dashed border-[#2b231a]/40 my-6">
+                <div className="py-14 text-center border-2 border-dashed border-[#2b231a]/40 my-6">
                   <p className="font-masthead text-2xl font-bold text-[#1b1611]">
-                    No dispatches match &ldquo;{searchQuery}&rdquo;
+                    No dispatches match your active filter
                   </p>
                   <button
                     type="button"
                     onClick={() => {
                       setSearchQuery("");
                       setTopicFilter("all");
+                      setActiveEntity(null);
                     }}
                     className="mt-3 px-4 py-2 bg-[#1e1812] text-[#f2ead9] font-condensed text-xs uppercase tracking-wider cursor-pointer"
                   >
-                    Clear Search Filter
+                    Reset All Filters
                   </button>
                 </div>
               ) : (
                 <>
                   {/* BOX 1: LEAD HERO STORY + RANKED WIRE + DARK STAMP BRIEF */}
                   {leadArticle && (
-                    <section className="ink-box mt-4 bg-[#f3ecdc]/55 p-3 sm:p-5 relative">
+                    <section className="ink-box mt-4 bg-[#f5efe1]/75 p-3.5 sm:p-5 relative">
                       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
                         {/* Left/Main Lead Story (7 cols) */}
                         <div className="lg:col-span-7 flex gap-2.5">
@@ -495,9 +595,18 @@ export function NewspaperView({
                             onClick={() => onSelectArticle(leadArticle)}
                           >
                             <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-[#2b231a] pb-2 mb-3">
-                              <span className="bg-[#1e1812] text-[#f2ead9] px-2.5 py-0.5 font-condensed text-xs uppercase tracking-[0.18em]">
-                                ★ LEAD DISPATCH · {leadArticle.topicLabel}
-                              </span>
+                              <div className="flex items-center gap-1.5">
+                                <span
+                                  className={`px-2 py-0.5 font-condensed text-xs uppercase tracking-[0.16em] ${
+                                    SIGNAL_BADGE[leadArticle.signal]
+                                  }`}
+                                >
+                                  ★ {leadArticle.signal}
+                                </span>
+                                <span className="font-condensed text-xs uppercase tracking-wider font-bold text-[#8f2d1f]">
+                                  {leadArticle.topicLabel}
+                                </span>
+                              </div>
                               <span className="font-ticker text-xs text-[#5c4d3b]">
                                 {leadArticle.source} · {formatTimeAgo(leadArticle.publishedAt)}
                               </span>
@@ -513,21 +622,32 @@ export function NewspaperView({
                                 alt={leadArticle.title}
                                 topic={leadArticle.topic}
                                 fullColor={fullColorPhotos}
-                                className="w-full h-60 sm:h-80"
+                                className="w-full h-56 sm:h-76"
                               />
                               <div className="flex items-center justify-between mt-1.5 text-[11px] font-stamp text-[#5c4d3b]">
                                 <span>FIG 1. {leadArticle.source.toUpperCase()} WIRE PLATE</span>
-                                <span>{leadArticle.readTimeMin} MIN READ</span>
+                                <span>{leadArticle.readTimeMin} MIN FULL READ</span>
                               </div>
                             </div>
 
-                            <p className={`mt-3 font-body text-[#241d15] drop-cap ${bodySizeClass}`}>
-                              {leadArticle.summary}
-                            </p>
+                            {skimMode ? (
+                              <div className="mt-3 border-2 border-[#1b1611] bg-[#efe7d6] p-3">
+                                <div className="font-condensed text-[11px] uppercase tracking-[0.16em] font-bold text-[#8f2d1f] mb-1">
+                                  ⚡ INSTANT TAKEAWAY
+                                </div>
+                                <p className={`font-body font-semibold text-[#1b1611] ${bodySizeClass}`}>
+                                  {leadArticle.tldr}
+                                </p>
+                              </div>
+                            ) : (
+                              <p className={`mt-3 font-body text-[#241d15] drop-cap ${bodySizeClass}`}>
+                                {leadArticle.summary}
+                              </p>
+                            )}
 
                             <div className="mt-3 flex items-center justify-between">
                               <span className="font-condensed text-xs uppercase tracking-[0.16em] font-bold text-[#8f2d1f] group-hover:underline">
-                                Open Full Clipping →
+                                Open 15s Brief &amp; Full Story →
                               </span>
                               <button
                                 type="button"
@@ -547,8 +667,8 @@ export function NewspaperView({
                           </div>
                         </div>
 
-                        {/* Right Column: Numbered Top Stories + Dark Stamp Callout (5 cols) */}
-                        <div className="lg:col-span-5 flex flex-col justify-between gap-4 lg:border-l lg:border-[#2b231a]/35 lg:pl-5">
+                        {/* Right Column: Ranked Top Bulletins + Dark Stamp Callout (5 cols) */}
+                        <div className="lg:col-span-5 flex flex-col justify-between gap-4 lg:border-l lg:border-[#2b231a]/30 lg:pl-5">
                           <div className="space-y-3">
                             <div className="flex items-center justify-between border-b border-[#2b231a]/40 pb-1.5">
                               <span className="font-condensed text-sm uppercase tracking-[0.16em] font-bold text-[#1b1611]">
@@ -569,39 +689,53 @@ export function NewspaperView({
                                   <span className="font-masthead text-2xl font-black text-[#1b1611] leading-none shrink-0">
                                     {rankedList.length - i}.
                                   </span>
-                                  <div>
-                                    <div className="font-ticker text-[10px] uppercase text-[#8f2d1f] mb-0.5">
-                                      {art.topicLabel} · {art.source} · {formatTimeAgo(art.publishedAt)}
+                                  <div className="min-w-0">
+                                    <div className="flex flex-wrap items-center gap-1.5 font-ticker text-[10px] uppercase text-[#8f2d1f] mb-0.5">
+                                      <span className="font-bold">{art.topicLabel}</span>
+                                      <span className="text-[#5c4d3b]">
+                                        · {art.source} · {formatTimeAgo(art.publishedAt)}
+                                      </span>
                                     </div>
-                                    <h3 className="font-body font-bold text-base leading-snug text-[#1b1611] group-hover:text-[#8f2d1f] transition-colors">
+                                    <h3 className="font-body font-bold text-[15px] leading-snug text-[#1b1611] group-hover:text-[#8f2d1f] transition-colors">
                                       {art.title}
                                     </h3>
+                                    {skimMode && (
+                                      <p className="font-body text-xs text-[#4b4033] mt-0.5 line-clamp-1">
+                                        → {art.tldr}
+                                      </p>
+                                    )}
                                   </div>
                                 </div>
                               </div>
                             ))}
                           </div>
 
-                          {/* Dark Ink Stamp Box (matches "EXCLUSIVE: TEAM FANNYPACK IS AMAZING"!) */}
+                          {/* Dark Ink Stamp Box */}
                           <div className="bg-[#1e1812] text-[#f2ead9] p-4 border-2 border-[#1b1611] text-center shadow-[4px_4px_0_rgba(43,35,26,0.35)]">
-                            <div className="font-stamp text-[11px] tracking-[0.22em] text-[#d6b376] uppercase">
-                              EXCLUSIVE CUSTOM PRINT:
+                            <div className="font-stamp text-[11px] tracking-[0.22em] text-[#e6c278] uppercase">
+                              EXCLUSIVE EDITION INTEL:
                             </div>
                             <div className="font-masthead text-2xl sm:text-3xl font-black tracking-tight mt-1">
-                              Hero<span className="italic">READ</span> IS LIVE
+                              {edition.articles.length} Stories → {edition.insights.skimReadMinutes}m Skim
                             </div>
                             <div className="font-body italic text-xs text-[#d6cab2] mt-1">
-                              {edition.articles.length} verified dispatches across{" "}
                               {edition.selectedTopics.length} selected beats ·{" "}
-                              {edition.markets.length} live quotes
+                              {edition.markets.length} live sparkline quotes
                             </div>
                             <div className="mt-2.5 flex justify-center gap-2">
                               <button
                                 type="button"
                                 onClick={() => setActiveTab("sections")}
-                                className="px-3 py-1 bg-[#f2ead9] text-[#1b1611] font-condensed text-xs uppercase tracking-wider font-bold hover:bg-[#d6b376] cursor-pointer"
+                                className="px-3 py-1 bg-[#f2ead9] text-[#1b1611] font-condensed text-xs uppercase tracking-wider font-bold hover:bg-[#e6c278] cursor-pointer"
                               >
-                                Browse All Beats
+                                Browse By Beat
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setActiveTab("markets")}
+                                className="px-3 py-1 border border-[#e6c278] text-[#e6c278] font-condensed text-xs uppercase tracking-wider font-bold hover:bg-[#2f251b] cursor-pointer"
+                              >
+                                Market Charts
                               </button>
                             </div>
                           </div>
@@ -610,11 +744,10 @@ export function NewspaperView({
                     </section>
                   )}
 
-                  {/* BOX 2: "NEWS & WIRE" 3-COLUMN FEATURE BLOCK (matches "NEWS & EVENTS"!) */}
+                  {/* BOX 2: "NEWS & WIRE" 3-COLUMN FEATURE BLOCK */}
                   {(wireDispatches.length > 0 || wireFeaturePhoto) && (
-                    <section className="ink-box mt-5 p-4 sm:p-5 bg-[#efe7d6]/80 relative">
+                    <section className="ink-box mt-5 p-4 sm:p-5 bg-[#efe7d6]/85 relative">
                       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-                        {/* Left column: Dark-ribbon timestamped dispatches */}
                         <div className="lg:col-span-4 space-y-3.5">
                           {wireDispatches.map((art) => (
                             <div
@@ -622,20 +755,26 @@ export function NewspaperView({
                               onClick={() => onSelectArticle(art)}
                               className="group cursor-pointer border-b border-[#2b231a]/25 pb-3 last:border-b-0"
                             >
-                              <span className="inline-block bg-[#1e1812] text-[#f2ead9] px-2 py-0.5 font-ticker text-[10px] uppercase tracking-wider">
-                                » {art.topicLabel} · {formatTimeAgo(art.publishedAt)}
-                              </span>
+                              <div className="flex items-center gap-1.5">
+                                <span className="inline-block bg-[#1e1812] text-[#f2ead9] px-2 py-0.5 font-ticker text-[10px] uppercase tracking-wider">
+                                  » {art.topicLabel} · {formatTimeAgo(art.publishedAt)}
+                                </span>
+                                {art.metrics[0] && (
+                                  <span className="font-ticker text-[10px] font-bold text-[#8f2d1f]">
+                                    {art.metrics[0]}
+                                  </span>
+                                )}
+                              </div>
                               <h3 className="font-masthead font-bold text-base sm:text-lg text-[#1b1611] leading-snug mt-1.5 group-hover:text-[#8f2d1f]">
                                 {art.title}
                               </h3>
                               <p className="font-body text-sm text-[#42372b] line-clamp-2 mt-1">
-                                {art.summary}
+                                {skimMode ? art.tldr : art.summary}
                               </p>
                             </div>
                           ))}
                         </div>
 
-                        {/* Center Woodblock Typographic Feature */}
                         <div className="lg:col-span-3 flex flex-col items-center justify-center text-center border-y lg:border-y-0 lg:border-x border-[#2b231a]/30 py-4 px-2 select-none">
                           <div className="font-condensed text-5xl sm:text-6xl font-bold tracking-tight text-[#1b1611] leading-none">
                             NEWS
@@ -651,7 +790,6 @@ export function NewspaperView({
                           </div>
                         </div>
 
-                        {/* Right Featured Photo Story */}
                         {wireFeaturePhoto && (
                           <div
                             className="lg:col-span-5 flex gap-2.5 group cursor-pointer"
@@ -664,7 +802,7 @@ export function NewspaperView({
                                   alt={wireFeaturePhoto.title}
                                   topic={wireFeaturePhoto.topic}
                                   fullColor={fullColorPhotos}
-                                  className="w-full h-52 sm:h-60"
+                                  className="w-full h-52 sm:h-56"
                                 />
                                 <div className="font-ticker text-[10px] uppercase text-[#8f2d1f] mt-2">
                                   {wireFeaturePhoto.topicLabel} · {wireFeaturePhoto.source}
@@ -672,12 +810,12 @@ export function NewspaperView({
                                 <h3 className="font-masthead text-xl font-black text-[#1b1611] leading-snug mt-1 group-hover:text-[#8f2d1f]">
                                   {wireFeaturePhoto.title}
                                 </h3>
-                                <p className="font-body text-sm text-[#3d3326] mt-1.5 line-clamp-3">
-                                  {wireFeaturePhoto.summary}
+                                <p className="font-body text-sm text-[#3d3326] mt-1.5 line-clamp-2">
+                                  {skimMode ? wireFeaturePhoto.tldr : wireFeaturePhoto.summary}
                                 </p>
                               </div>
                               <span className="font-condensed text-xs uppercase tracking-wider font-bold text-[#8f2d1f] mt-2 inline-block">
-                                Read Full Dispatch →
+                                Open Brief →
                               </span>
                             </div>
                             <div className="hidden sm:flex items-center justify-center border-l border-[#2b231a]/30 pl-2">
@@ -691,9 +829,9 @@ export function NewspaperView({
                     </section>
                   )}
 
-                  {/* BOX 3: 4-PANEL QUICK WIRE STRIP (matches "KICKIN' IT" 4-panel strip!) */}
+                  {/* BOX 3: 4-PANEL QUICK WIRE STRIP */}
                   {fourPanelStrip.length > 0 && (
-                    <section className="ink-box mt-5 p-3.5 sm:p-4 bg-[#f5efe1]/75">
+                    <section className="ink-box mt-5 p-3.5 sm:p-4 bg-[#f5efe1]/80">
                       <div className="flex gap-3">
                         <div className="hidden sm:flex items-center justify-center border-r-2 border-[#2b231a] pr-2.5">
                           <span className="vertical-label font-condensed text-xs font-bold uppercase text-[#1b1611]">
@@ -720,13 +858,18 @@ export function NewspaperView({
                                   fullColor={fullColorPhotos}
                                   className="w-full h-32"
                                 />
-                                <h3 className="font-masthead font-bold text-sm leading-snug text-[#1b1611] mt-2 group-hover:text-[#8f2d1f] line-clamp-3">
+                                <h3 className="font-masthead font-bold text-sm leading-snug text-[#1b1611] mt-2 group-hover:text-[#8f2d1f] line-clamp-2">
                                   {art.title}
                                 </h3>
+                                {skimMode && (
+                                  <p className="font-body text-xs text-[#4b4033] mt-1 line-clamp-2">
+                                    {art.tldr}
+                                  </p>
+                                )}
                               </div>
                               <div className="font-stamp text-[10px] text-[#5c4d3b] mt-2 pt-1.5 border-t border-[#2b231a]/20 flex justify-between">
                                 <span>{art.source}</span>
-                                <span>CLIP →</span>
+                                <span>BRIEF →</span>
                               </div>
                             </article>
                           ))}
@@ -735,34 +878,38 @@ export function NewspaperView({
                     </section>
                   )}
 
-                  {/* BOX 4: 3-COLUMN LEDGER, ON THIS DAY & BEAT HIGHLIGHTS (matches "SCHEDULE OF EVENTS"!) */}
-                  <section className="ink-box mt-5 p-4 sm:p-5 bg-[#efe7d6]/90">
+                  {/* BOX 4: 3-COLUMN LEDGER WITH SPARKLINES, ON THIS DAY & BEAT BRIEFS */}
+                  <section className="ink-box mt-5 p-4 sm:p-5 bg-[#efe7d6]/95">
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-6 divide-y md:divide-y-0 md:divide-x divide-[#2b231a]/30">
-                      {/* Column 1: Live Markets Ledger */}
+                      {/* Column 1: Live Markets Ledger with Sparklines */}
                       <div className="md:pr-4">
                         <h3 className="font-condensed text-lg uppercase tracking-wider font-bold text-[#1b1611] border-b border-[#2b231a] pb-1">
                           ◆ WALL ST. &amp; CRYPTO LEDGER
                         </h3>
                         <p className="font-body text-xs italic text-[#4b4033] mt-1.5">
-                          Live market quotes pulled directly from the exchange wire.
+                          5-day price trajectory &amp; live exchange wire.
                         </p>
 
-                        <div className="bg-[#1e1812] text-[#f2ead9] p-3 mt-3 space-y-1.5">
-                          <div className="font-condensed text-xs uppercase tracking-[0.16em] text-[#d6b376] border-b border-[#4e3f2f] pb-1">
-                            • Market Snapshot
-                          </div>
+                        <div className="bg-[#1e1812] text-[#f2ead9] p-3 mt-3 space-y-2">
                           {edition.markets.slice(0, 6).map((q) => {
                             const up = q.changePercent >= 0;
                             return (
                               <div
                                 key={q.symbol}
-                                className="flex items-center justify-between font-ticker text-xs"
+                                className="flex items-center justify-between gap-2 font-ticker text-xs border-b border-[#3a2f24] pb-1.5 last:border-b-0 last:pb-0"
                               >
-                                <span className="font-semibold">{q.symbol}</span>
-                                <span className="flex items-center gap-2">
-                                  <span>${formatPrice(q.price)}</span>
-                                  <span
-                                    className={`inline-flex items-center ${
+                                <span className="font-semibold w-16 shrink-0">{q.symbol}</span>
+                                <Sparkline
+                                  points={q.sparkline}
+                                  positive={up}
+                                  darkBg
+                                  width={54}
+                                  height={18}
+                                />
+                                <div className="text-right shrink-0">
+                                  <div>${formatPrice(q.price)}</div>
+                                  <div
+                                    className={`text-[10px] inline-flex items-center ${
                                       up ? "text-[#7ad68f]" : "text-[#ef7d6f]"
                                     }`}
                                   >
@@ -772,8 +919,8 @@ export function NewspaperView({
                                       <ArrowDownRight className="w-3 h-3" />
                                     )}
                                     {Math.abs(q.changePercent).toFixed(2)}%
-                                  </span>
-                                </span>
+                                  </div>
+                                </div>
                               </div>
                             );
                           })}
@@ -783,7 +930,7 @@ export function NewspaperView({
                           onClick={() => setActiveTab("markets")}
                           className="mt-2.5 font-condensed text-xs uppercase tracking-wider font-bold text-[#8f2d1f] hover:underline cursor-pointer"
                         >
-                          Open Full Market Floor →
+                          Open Full Market Charts →
                         </button>
                       </div>
 
@@ -831,6 +978,11 @@ export function NewspaperView({
                               <h4 className="font-body font-bold text-sm text-[#1b1611] group-hover:text-[#8f2d1f] leading-snug mt-0.5">
                                 {art.title}
                               </h4>
+                              {skimMode && (
+                                <p className="font-body text-xs text-[#4b4033] mt-0.5 line-clamp-1">
+                                  → {art.tldr}
+                                </p>
+                              )}
                             </div>
                           ))}
                         </div>
@@ -838,15 +990,15 @@ export function NewspaperView({
                     </div>
                   </section>
 
-                  {/* BOX 5: "TODAY IN PICTURES" 5-PHOTO GALLERY (matches "WALKERS OF THE YEAR"!) */}
+                  {/* BOX 5: "TODAY IN PICTURES" 5-PHOTO GALLERY */}
                   {pictureGallery.length > 0 && (
-                    <section className="ink-box mt-5 p-4 sm:p-5 bg-[#f5efe1]/75">
+                    <section className="ink-box mt-5 p-4 sm:p-5 bg-[#f5efe1]/80">
                       <div className="border-b-2 border-[#2b231a] pb-2 mb-4 flex flex-wrap items-baseline justify-between gap-2">
                         <h2 className="font-condensed text-3xl sm:text-4xl font-bold uppercase tracking-tight text-[#1b1611]">
                           TODAY IN <span className="font-masthead italic font-black text-[#8f2d1f]">Pictures</span>
                         </h2>
                         <span className="font-stamp text-xs text-[#5c4d3b] uppercase">
-                          CLICK ANY PLATE TO READ DISPATCH
+                          CLICK ANY PLATE FOR 15-SEC SUMMARY
                         </span>
                       </div>
 
@@ -876,32 +1028,36 @@ export function NewspaperView({
                     </section>
                   )}
 
-                  {/* BOX 6: COMPLETE SELECTED BEATS DIRECTORY */}
+                  {/* BOX 6: SCANNABLE EDITION DIRECTORY */}
                   <section className="mt-6">
-                    <div className="flex items-center justify-between border-y-2 border-[#2b231a] py-2 mb-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-y-2 border-[#2b231a] py-2 mb-4">
                       <h2 className="font-condensed text-2xl font-bold uppercase tracking-wider text-[#1b1611] flex items-center gap-2">
                         <Newspaper className="w-5 h-5 text-[#8f2d1f]" />
                         {topicFilter === "all"
                           ? "All Stories In Your Edition"
                           : `${TOPIC_MAP[topicFilter]?.label} Section`}
+                        {activeEntity ? ` · "${activeEntity}"` : ""}
                       </h2>
                       <span className="font-ticker text-xs text-[#5c4d3b]">
-                        SHOWING {filteredArticles.length} DISPATCHES
+                        {filteredArticles.length} DISPATCHES · {skimMode ? "SKIM MODE" : "PROSE MODE"}
                       </span>
                     </div>
 
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                       {filteredArticles.slice(0, 18).map((art) => (
                         <article
                           key={art.id}
                           onClick={() => onSelectArticle(art)}
-                          className="group cursor-pointer border border-[#2b231a]/45 bg-[#f7f1e3]/75 p-3.5 flex flex-col justify-between hover:border-[#1b1611] hover:shadow-[4px_4px_0_#2b231a] transition-all"
+                          className="group cursor-pointer border border-[#2b231a]/45 bg-[#f7f1e3]/85 p-3.5 flex flex-col justify-between hover:border-[#1b1611] hover:shadow-[4px_4px_0_#2b231a] transition-all"
                         >
                           <div>
                             <div className="flex items-center justify-between gap-2 text-[10px] font-ticker uppercase text-[#5c4d3b] mb-2">
-                              <span className="bg-[#1e1812] text-[#f2ead9] px-1.5 py-0.5">
-                                {art.topicLabel}
-                              </span>
+                              <div className="flex items-center gap-1.5">
+                                <span className={`px-1.5 py-0.5 font-condensed tracking-wider ${SIGNAL_BADGE[art.signal]}`}>
+                                  {art.signal}
+                                </span>
+                                <span className="font-bold text-[#8f2d1f]">{art.topicLabel}</span>
+                              </div>
                               <span>
                                 {art.source} · {formatTimeAgo(art.publishedAt)}
                               </span>
@@ -913,21 +1069,33 @@ export function NewspaperView({
                                 alt={art.title}
                                 topic={art.topic}
                                 fullColor={fullColorPhotos}
-                                className="w-full h-40 mb-2.5"
+                                className="w-full h-36 mb-2.5"
                               />
                             )}
 
                             <h3 className="font-masthead font-bold text-lg text-[#1b1611] leading-snug group-hover:text-[#8f2d1f]">
                               {art.title}
                             </h3>
-                            <p className={`font-body text-[#3b3126] mt-1.5 line-clamp-3 ${largeText ? "text-base" : "text-sm"}`}>
-                              {art.summary}
-                            </p>
+
+                            {renderCardSummary(art)}
+
+                            {art.metrics.length > 0 && (
+                              <div className="flex flex-wrap gap-1 mt-2">
+                                {art.metrics.slice(0, 2).map((m) => (
+                                  <span
+                                    key={m}
+                                    className="font-ticker text-[10px] font-bold px-1.5 py-0.5 bg-[#e5d8bd] text-[#1b1611]"
+                                  >
+                                    {m}
+                                  </span>
+                                ))}
+                              </div>
+                            )}
                           </div>
 
                           <div className="mt-3 pt-2 border-t border-[#2b231a]/20 flex items-center justify-between text-xs">
                             <span className="font-condensed uppercase tracking-wider font-bold text-[#8f2d1f]">
-                              Read Clipping →
+                              {art.readTimeMin}m Brief →
                             </span>
                             <button
                               type="button"
@@ -961,7 +1129,7 @@ export function NewspaperView({
                 const group = filteredArticles.filter((a) => a.topic === topicId);
                 if (group.length === 0) return null;
                 return (
-                  <div key={topicId} className="ink-box p-4 sm:p-5 bg-[#f4ecda]/75">
+                  <div key={topicId} className="ink-box p-4 sm:p-5 bg-[#f4ecda]/80">
                     <div className="flex flex-wrap items-baseline justify-between border-b-2 border-[#2b231a] pb-2 mb-4 gap-2">
                       <div>
                         <span className="font-ticker text-xs uppercase text-[#8f2d1f]">
@@ -991,18 +1159,21 @@ export function NewspaperView({
                               fullColor={fullColorPhotos}
                               className="w-full h-36 mb-2.5"
                             />
-                            <div className="font-ticker text-[10px] text-[#5c4d3b] uppercase">
-                              {art.source} · {formatTimeAgo(art.publishedAt)}
+                            <div className="flex items-center justify-between text-[10px] font-ticker text-[#5c4d3b] uppercase">
+                              <span>
+                                {art.source} · {formatTimeAgo(art.publishedAt)}
+                              </span>
+                              <span className={`px-1.5 py-0.5 font-condensed ${SIGNAL_BADGE[art.signal]}`}>
+                                {art.signal}
+                              </span>
                             </div>
-                            <h3 className="font-masthead font-bold text-base text-[#1b1611] leading-snug mt-1 group-hover:text-[#8f2d1f]">
+                            <h3 className="font-masthead font-bold text-base text-[#1b1611] leading-snug mt-1.5 group-hover:text-[#8f2d1f]">
                               {art.title}
                             </h3>
-                            <p className="font-body text-sm text-[#3f3529] line-clamp-3 mt-1">
-                              {art.summary}
-                            </p>
+                            {renderCardSummary(art)}
                           </div>
                           <span className="font-condensed text-xs uppercase font-bold text-[#8f2d1f] mt-2 inline-block">
-                            Read Clipping →
+                            Open Brief →
                           </span>
                         </article>
                       ))}
@@ -1013,14 +1184,14 @@ export function NewspaperView({
             </section>
           )}
 
-          {/* ================= TAB 3: MARKETS & EXCHANGE ================= */}
+          {/* ================= TAB 3: MARKETS & EXCHANGE WITH SPARKLINES ================= */}
           {activeTab === "markets" && (
             <section className="mt-5 space-y-6">
-              <div className="ink-box p-4 sm:p-6 bg-[#f5efe1]/80">
+              <div className="ink-box p-4 sm:p-6 bg-[#f5efe1]/85">
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-[#2b231a] pb-3">
                   <div>
                     <span className="font-stamp text-xs text-[#8f2d1f] uppercase">
-                      REAL-TIME FINANCIAL TICKER
+                      REAL-TIME FINANCIAL TICKER &amp; 5-DAY CHARTS
                     </span>
                     <h2 className="font-masthead text-3xl sm:text-4xl font-black text-[#1b1611]">
                       Wall Street, Indices &amp; Digital Assets
@@ -1042,17 +1213,27 @@ export function NewspaperView({
                     return (
                       <div
                         key={q.symbol}
-                        className="border-2 border-[#2b231a] bg-[#efe7d6] p-3.5 shadow-[3px_3px_0_#2b231a]"
+                        className="border-2 border-[#2b231a] bg-[#efe7d6] p-3.5 shadow-[3px_3px_0_#2b231a] flex flex-col justify-between"
                       >
-                        <div className="flex items-center justify-between text-[10px] font-ticker uppercase text-[#5c4d3b]">
-                          <span>{q.kind}</span>
-                          <span>{q.currency}</span>
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <div className="text-[10px] font-ticker uppercase text-[#5c4d3b]">
+                              {q.kind} · {q.currency}
+                            </div>
+                            <div className="font-condensed text-2xl font-bold text-[#1b1611] leading-tight mt-0.5">
+                              {q.symbol}
+                            </div>
+                            <div className="font-body text-xs text-[#4b4033]">{q.name}</div>
+                          </div>
+                          <Sparkline
+                            points={q.sparkline}
+                            positive={up}
+                            width={82}
+                            height={32}
+                          />
                         </div>
-                        <div className="font-condensed text-2xl font-bold text-[#1b1611] mt-0.5">
-                          {q.symbol}
-                        </div>
-                        <div className="font-body text-xs text-[#4b4033]">{q.name}</div>
-                        <div className="mt-2.5 flex items-baseline justify-between">
+
+                        <div className="mt-3 pt-2 border-t border-[#2b231a]/20 flex items-baseline justify-between">
                           <span className="font-ticker text-lg font-bold text-[#1b1611]">
                             ${formatPrice(q.price)}
                           </span>
@@ -1075,11 +1256,11 @@ export function NewspaperView({
 
               <div className="ink-box p-4 sm:p-5 bg-[#efe7d6]">
                 <h3 className="font-condensed text-2xl font-bold uppercase text-[#1b1611] border-b border-[#2b231a] pb-2 mb-4">
-                  Financial &amp; Stocks Wire
+                  Market-Moving Headlines
                 </h3>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   {edition.articles
-                    .filter((a) => a.topic === "financial" || a.topic === "stocks")
+                    .filter((a) => a.topic === "financial" || a.topic === "stocks" || a.signal === "MARKET MOVER")
                     .concat(edition.articles.slice(0, 6))
                     .slice(0, 6)
                     .map((art) => (
@@ -1095,7 +1276,7 @@ export function NewspaperView({
                           {art.title}
                         </h4>
                         <p className="font-body text-sm text-[#42372b] line-clamp-2 mt-1">
-                          {art.summary}
+                          {art.tldr}
                         </p>
                       </div>
                     ))}
@@ -1153,6 +1334,11 @@ export function NewspaperView({
                         <h3 className="font-masthead font-bold text-lg text-[#1b1611] mt-1 group-hover:text-[#8f2d1f]">
                           {art.title}
                         </h3>
+                        {art.tldr && (
+                          <p className="font-body text-xs text-[#4b4033] mt-1 line-clamp-2">
+                            {art.tldr}
+                          </p>
+                        )}
                       </div>
                       <div className="mt-3 pt-2 border-t border-[#2b231a]/25 flex justify-between items-center">
                         <span className="font-condensed text-xs uppercase font-bold text-[#8f2d1f]">
@@ -1176,10 +1362,9 @@ export function NewspaperView({
             </section>
           )}
 
-          {/* ================= BOTTOM BROADSHEET STRIP (Trivia, Colophon & Print/Subscribe) ================= */}
+          {/* ================= BOTTOM BROADSHEET STRIP ================= */}
           <section className="ink-box mt-6 p-4 sm:p-5 bg-[#ebe1cb]/85">
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-              {/* Left: Press Room Trivia */}
               <div className="lg:col-span-4 border-b lg:border-b-0 lg:border-r border-[#2b231a]/30 pb-4 lg:pb-0 lg:pr-4">
                 <div className="bg-[#1e1812] text-[#f2ead9] px-3 py-1.5 font-condensed text-sm uppercase tracking-wider inline-flex items-center gap-1.5">
                   <Sparkles className="w-3.5 h-3.5 text-[#d6b376]" /> Daily Press Trivia
@@ -1216,15 +1401,14 @@ export function NewspaperView({
                 )}
               </div>
 
-              {/* Center: Colophon & Live Sources */}
               <div className="lg:col-span-4 border-b lg:border-b-0 lg:border-r border-[#2b231a]/30 pb-4 lg:pb-0 lg:px-4">
                 <h3 className="font-condensed text-xl uppercase font-bold tracking-wide text-[#1b1611]">
                   ✦ LIVE EDITION COLOPHON
                 </h3>
                 <p className="font-body text-xs sm:text-sm text-[#3d3326] mt-2 leading-relaxed">
-                  <strong>HeroREAD</strong> assembles real-time RSS &amp; open dispatches from The
-                  Guardian, BBC, CNBC, GameSpot, Rock Paper Shotgun, Nintendo Life, MIT AI,
-                  CoinDesk, Spaceflight News, Yahoo Finance, CoinGecko, Open-Meteo &amp; Wikipedia.
+                  <strong>HeroREAD</strong> distills live RSS &amp; open dispatches from The
+                  Guardian, BBC, CNBC, GameSpot, Rock Paper Shotgun, MIT AI, CoinDesk,
+                  Spaceflight News, Yahoo Finance, CoinGecko, Open-Meteo &amp; Wikipedia.
                 </p>
                 <div className="mt-3 flex flex-wrap gap-2">
                   <button
@@ -1244,7 +1428,6 @@ export function NewspaperView({
                 </div>
               </div>
 
-              {/* Right: Vintage Morning Alert Sign-Up / Press Note */}
               <div className="lg:col-span-4 no-print">
                 <div className="font-condensed text-sm uppercase tracking-wider font-bold text-[#1b1611] mb-1.5">
                   MORNING EDITION DISPATCH LOG
@@ -1273,7 +1456,6 @@ export function NewspaperView({
             </div>
           </section>
 
-          {/* Bottom Legal / Copyright Bar */}
           <footer className="mt-4 pt-3 border-t border-[#2b231a]/40 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs font-body text-[#4b4033]">
             <div>
               © {new Date().getFullYear()} <strong>HeroREAD</strong> Broadsheet ·{" "}

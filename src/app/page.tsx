@@ -22,6 +22,7 @@ export default function HomePage() {
   const [selectedCity, setSelectedCity] = useState<string>("new-york");
   const [fullColorPhotos, setFullColorPhotos] = useState<boolean>(false);
   const [largeText, setLargeText] = useState<boolean>(false);
+  const [skimMode, setSkimMode] = useState<boolean>(true);
   const [soundEnabled, setSoundEnabled] = useState<boolean>(true);
 
   const [edition, setEdition] = useState<EditionData | null>(null);
@@ -31,7 +32,6 @@ export default function HomePage() {
   const [savedArticles, setSavedArticles] = useState<NewsArticle[]>([]);
   const [initialTab, setInitialTab] = useState<"front" | "sections" | "markets" | "saved">("front");
 
-  // Load saved clippings from localStorage asynchronously after hydration
   useEffect(() => {
     let active = true;
     Promise.resolve().then(() => {
@@ -107,7 +107,7 @@ export default function HomePage() {
       const data = await fetchEdition(selectedTopics, selectedCity);
       setEdition(data);
     } catch {
-      // Keep existing edition on transient error
+      // Keep existing edition
     } finally {
       setRefreshing(false);
     }
@@ -134,7 +134,7 @@ export default function HomePage() {
           );
         }
       } catch {
-        // Ignore weather switch error
+        // Ignore weather error
       }
     }
   };
@@ -143,6 +143,14 @@ export default function HomePage() {
     setInitialTab("saved");
     setEdition({
       articles: savedArticles,
+      insights: {
+        executiveBullets: [],
+        trendingEntities: [],
+        beatBreakdown: [],
+        sentimentSplit: { bullishPct: 0, cautiousPct: 0, neutralPct: 100 },
+        totalReadMinutes: savedArticles.reduce((acc, a) => acc + (a.readTimeMin || 2), 0),
+        skimReadMinutes: 1,
+      },
       markets: [],
       weather: {
         city: "Archive",
@@ -180,6 +188,8 @@ export default function HomePage() {
           onTogglePhotoMode={() => setFullColorPhotos((v) => !v)}
           soundEnabled={soundEnabled}
           onToggleSound={() => setSoundEnabled((v) => !v)}
+          skimMode={skimMode}
+          onToggleSkimMode={() => setSkimMode((v) => !v)}
           savedCount={savedArticles.length}
           onOpenSavedShortcut={handleOpenSavedFromNewsstand}
         />
@@ -197,7 +207,11 @@ export default function HomePage() {
                 .then((r) => (r.ok ? r.json() : null))
                 .then((data) => {
                   if (data?.markets?.length) {
-                    setEdition((prev) => (prev ? { ...prev, markets: data.markets, weather: data.weather ?? prev.weather } : prev));
+                    setEdition((prev) =>
+                      prev
+                        ? { ...prev, markets: data.markets, weather: data.weather ?? prev.weather }
+                        : prev
+                    );
                   }
                 })
                 .catch(() => {});
@@ -219,6 +233,8 @@ export default function HomePage() {
           onTogglePhotoMode={() => setFullColorPhotos((v) => !v)}
           largeText={largeText}
           onToggleLargeText={() => setLargeText((v) => !v)}
+          skimMode={skimMode}
+          onToggleSkimMode={() => setSkimMode((v) => !v)}
           savedArticles={savedArticles}
           onToggleSave={handleToggleSave}
           initialTab={initialTab}
